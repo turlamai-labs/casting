@@ -14,10 +14,12 @@
 ;   (expression <default>)                C text written verbatim
 ;
 ; Table field types:
-;   (integer <min> <max>)                 exact integer within the range
+;   (integer <min> <max>)                 exact integer within the range, written in decimal
+;   (hex <min> <max>)                     exact integer within the range, written in hexadecimal (identifiers, masks)
 ;   (enum (macro value) ...)              one of the listed symbols
 ;   (identifier)                          C identifier or non-negative integer
 ;   (reference <table>)                   name of an instance of that table
+;   (index)                               not configured: the position of the instance in its table
 ;
 ; A field with a default may be omitted in a configuration file; a field
 ; whose default is #f is required; a field whose default is (void) may be
@@ -130,6 +132,12 @@
 (define (identifier-field name c default doc)
   (field name c '(identifier) default doc))
 
+(define (hex-field name c default lo hi doc)
+  (field name c `(hex ,lo ,hi) default doc))
+
+(define (index-field name c doc)
+  (field name c '(index) (void) doc))
+
 (define (reference-field name c table default doc)
   (field name c `(reference ,table) default doc))
 
@@ -138,14 +146,38 @@
 
 ;; ------------------------------------------------------------ modules
 
-;; Module Can: driver configuration shared by all controllers. Controller
-;; and channel tables follow in a later stage.
+;; Module Can: driver configuration. The controllers are listed in the
+;; order of their identifiers; every hardware object names its controller,
+;; so the driver finds the queue of a handle without a search.
+;; A table rule: the values of the named fields together must be unique in
+;; the table. The message receives the list of values of one duplicate key.
+(define (duplicate-key-problems key-fields message)
+  ;; A field that is not written has the default of the table, which is the
+  ;; same for every instance, so a missing field compares as "default".
+  (define (value-of fields n)
+    (define entry (assq n fields))
+    (if entry (cdr entry) 'default))
+  (lambda (fields instance-names all)
+    (define key (map (lambda (n) (value-of fields n)) key-fields))
+    (if (> (count (lambda (other) (equal? key (map (lambda (n) (value-of other n)) key-fields))) all) 1)
+        (list (message key))
+        '())))
+
+
+;; Messages of the duplicate key rule of the tables below.
+(define (handle-problems key)
+  (format "handle ~a is given more than once on controller ~a" (cadr key) (car key)))
+
+(define (receive-id-problems key)
+  (format "receive identifier ~a with mask ~a is given to more than one PDU on controller ~a"
+          (cadr key) (caddr key) (car key)))
+
 (define can-schema
   (make-schema
    'Can
    (list
     (boolean-parameter 'CanDevErrorDetect "CAN_DEV_ERROR_DETECT" #f
-                      "Report development errors of the CAN driver.")
+                       "Report development errors of the CAN driver.")
     (boolean-parameter 'CanVersionInfoApi "CAN_VERSION_INFO_API" #f
                        "Provide Can_GetVersionInfo.")
     (enum-parameter 'CanMultiCore "CAN_MULTI_CORE" 'NONE
@@ -154,12 +186,154 @@
                     '("CAN_MULTI_CORE_MAIN_CORE" MAIN_CORE)
                     '("CAN_MULTI_CORE_SECONDARY_CORE" SECONDARY_CORE))
     (boolean-parameter 'CanStatusControlMode "CAN_STATUS_CONTROL_MODE" #f
-                       "Switch controllers between started, stopped and sleep with Can_SetControllerMode."))))
+                       "Switch controllers between started, stopped and sleep with Can_SetControllerMode."))
+   #:tables
+   (list
+    (table 'controller "Can_ControllerConfigType" "CanControllers"
+           "CAN_CONTROLLER" "CAN_CONTROLLER_COUNT"
+           (list
+            (index-field 'id "CanControllerId"
+                         "Identifier of the controller: the position in this list.")
+            (integer-field 'baudrate "CanControllerDefaultBaudrate" 500000 1000 10000000
+                           "Baud rate in bits per second, for example 500000 or 2000000 for CAN FD data phase.")
+            (integer-field 'tx-queue-size "CanTxQueueSize" 8 1 255
+                           "Frames the software transmit queue of this controller holds."))
+           #f
+           "CAN controller of the ECU.")
+    (table 'hth "Can_HwObjectType" "CanHths"
+           "CAN_HTH" "CAN_HTH_COUNT"
+           (list
+            (reference-field 'controller "CanControllerRef" 'controller #f
+                             "Controller the transmit object belongs to.")
+            (identifier-field 'handle "CanHandle" #f
+                              "Hardware transmit handle (HTH) of the object, as the chip port numbers it.")
+            (hex-field 'can-id "CanId" #f 0 #x1FFFFFFF
+                       "Identifier the object sends with; bit 31 set selects an extended identifier (CAN_FD_BRS and CAN_FD_EOF flag bits of Can_IdType may be added)."))
+           (duplicate-key-problems '(controller handle) handle-problems)
+           "Hardware transmit object of a controller.")
+    (table 'hrh "Can_HwObjectType" "CanHrhs"
+           "CAN_HRH" "CAN_HRH_COUNT"
+           (list
+            (reference-field 'controller "CanControllerRef" 'controller #f
+                             "Controller the receive object belongs to.")
+            (identifier-field 'handle "CanHandle" #f
+                              "Hardware receive handle (HRH) of the object, as the chip port numbers it."))
+           (duplicate-key-problems '(controller handle) handle-problems)
+           "Hardware receive object of a controller."))
+   #:root
+   (root "Can_ConfigType" "Can_Configuration"
+         (list (root-field "CanControllerCount" '(count controller))
+               (root-field "CanHthCount" '(count hth))
+               (root-field "CanHrhCount" '(count hrh))
+               (root-field "CanControllers" '(table controller))
+               (root-field "CanHths" '(table hth))
+               (root-field "CanHrhs" '(table hrh))))
+   #:includes (list "Can_Types.h")))
+
+;; Module CanIf: the interface between the PDU router and the CAN driver.
+;; The identifiers towards PduR are the positions in the transmit and
+;; receive lists; the handles name the hardware objects of the Can
+;; configuration, written as the macros it defines (CAN_HTH_..., CAN_HRH_...).
+(define canif-schema
+  (make-schema
+   'CanIf
+   (list
+    (boolean-parameter 'CanIfDevErrorDetect "CANIF_DEV_ERROR_DETECT" #t
+                       "Report development errors of the CAN interface.")
+    (boolean-parameter 'CanIfVersionInfoApi "CANIF_VERSION_INFO_API" #f
+                       "Provide CanIf_GetVersionInfo."))
+   #:tables
+   (list
+    (table 'controller "CanIf_ControllerConfigType" "CanIfControllers"
+           "CANIF_CONTROLLER" "CANIF_CONTROLLER_COUNT"
+           (list
+            (index-field 'id "CanIfControllerId"
+                         "Identifier of the controller, the same one the Can driver uses: the position in this list."))
+           #f
+           "CAN controller the interface manages.")
+    (table 'tx-pdu "CanIf_TxPduConfigType" "CanIfTxPdus"
+           "CANIF_TX_PDU" "CANIF_TX_PDU_COUNT"
+           (list
+            (index-field 'id "CanIfTxPduId"
+                         "Identifier towards PduR: the position in this list.")
+            (reference-field 'controller "CanIfTxPduControllerRef" 'controller #f
+                             "Controller the frame leaves on.")
+            (identifier-field 'hth "CanIfTxPduHthRef" #f
+                              "Transmit handle of the frame: a CAN_HTH_... macro of the Can configuration or a number.")
+            (hex-field 'can-id "CanIfTxPduCanId" #f 0 #x1FFFFFFF
+                       "Identifier written into the frame; the transmit object of the driver must send with the same one."))
+           (duplicate-key-problems '(hth) handle-problems)
+           "Frame the ECU sends.")
+    (table 'rx-pdu "CanIf_RxPduConfigType" "CanIfRxPdus"
+           "CANIF_RX_PDU" "CANIF_RX_PDU_COUNT"
+           (list
+            (index-field 'id "CanIfRxPduId"
+                         "Identifier towards PduR: the position in this list.")
+            (reference-field 'controller "CanIfRxPduControllerRef" 'controller #f
+                             "Controller the frame arrives on.")
+            (identifier-field 'hrh "CanIfRxPduHrhRef" #f
+                              "Receive handle the frame arrives on: a CAN_HRH_... macro of the Can configuration or a number.")
+            (hex-field 'can-id "CanIfRxPduCanId" #f 0 #x1FFFFFFF
+                       "Identifier the frame is received with.")
+            (hex-field 'mask "CanIfRxPduCanIdMask" #x1FFFFFFF 0 #x1FFFFFFF
+                       "Bits of can-id that must match; 0x1FFFFFFF accepts one identifier, a shorter mask accepts a range."))
+           (duplicate-key-problems '(controller can-id mask) receive-id-problems)
+           "Frame the ECU receives."))
+   #:root
+   (root "CanIf_ConfigType" "CanIf_Configuration"
+         (list (root-field "CanIfControllerCount" '(count controller))
+               (root-field "CanIfTxPduCount" '(count tx-pdu))
+               (root-field "CanIfRxPduCount" '(count rx-pdu))
+               (root-field "CanIfControllers" '(table controller))
+               (root-field "CanIfTxPdus" '(table tx-pdu))
+               (root-field "CanIfRxPdus" '(table rx-pdu))))
+   #:includes (list "CanIf_Types.h" "Can_Cfg.h")))
+
+;; Module PduR: one routing table. The source and destination identifiers
+;; are written as the macros the other modules' configurations define
+;; (CANIF_RX_..., CANTP_RX_SDU_..., DCM_RX_SDU_...) or as numbers.
+(define (route-problems key)
+  (format "~a ~a is routed more than once" (car key) (cadr key)))
+
+(define pdur-schema
+  (make-schema
+   'PduR
+   (list
+    (boolean-parameter 'PduRDevErrorDetect "PDUR_DEV_ERROR_DETECT" #t
+                       "Report development errors of the PDU router."))
+   #:tables
+   (list
+    (table 'route "PduR_RouteType" "PduRRoutes"
+           "PDUR_ROUTE" "PDUR_ROUTE_COUNT"
+           (list
+            (enum-field 'source "Source" 'canif-rx
+                        "Module and direction the PDU comes from."
+                        '("PDUR_SOURCE_CANIF_RX" canif-rx)
+                        '("PDUR_SOURCE_CANIF_TX" canif-tx)
+                        '("PDUR_SOURCE_CANTP_RX" cantp-rx)
+                        '("PDUR_SOURCE_CANTP_TX" cantp-tx)
+                        '("PDUR_SOURCE_DCM_TX" dcm-tx))
+            (identifier-field 'src-pdu "SrcPduId" #f
+                              "Identifier the source module uses: a macro of that module's configuration or a number.")
+            (identifier-field 'dest-pdu "DestPduId" #f
+                              "Identifier the destination module uses: a macro of that module's configuration or a number.")
+            (enum-field 'dest-module "DestModule" 'cantp
+                        "Module the PDU is handed to."
+                        '("PDUR_DEST_CANIF" canif)
+                        '("PDUR_DEST_CANTP" cantp)
+                        '("PDUR_DEST_DCM" dcm)))
+           (duplicate-key-problems '(source src-pdu) route-problems)
+           "Route of one PDU from one module to another."))
+   #:root
+   (root "PduR_ConfigType" "PduR_Configuration"
+         (list (root-field "PduRRouteCount" '(count route))
+               (root-field "PduRRoutes" '(table route))))
+   #:includes (list "PduR_Types.h")))
 
 ;; Module CanTp: transport layer (ISO 15765-2). One channel carries the
 ;; N-SDUs that point to it; the receive and transmit lists are ordered as
 ;; written, which fixes the identifiers towards PduR.
-(define (channel-problems fields instance-names)
+(define (channel-problems fields instance-names all)
   (define mode (assq 'mode fields))
   (define flow-control (assq 'flow-control fields))
   (define send-only? (and mode (eq? (cdr mode) 'send-only)))
@@ -293,7 +467,7 @@
                     '("DEM_CLEAR_ALL_EVENTS" CLEAR_ALL_EVENTS)
                     '("DEM_CLEAR_SINGLE_EVENT" CLEAR_SINGLE_EVENT)))))
 
-(define schemas (list can-schema cantp-schema dcm-schema dem-schema))
+(define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema))
 
 ;; ------------------------------------------------------------ queries
 
@@ -380,11 +554,13 @@
   (match type
     [(list 'boolean) "boolean"]
     [(list 'integer lo hi) (format "integer in [~a, ~a]" lo hi)]
+    [(list 'hex lo hi) (format "integer in [~a, ~a], written in hexadecimal" lo hi)]
     [(list-rest 'enum variants)
      (format "one of ~a" (string-join (map (lambda (v) (symbol->string (variant-symbol v))) variants) ", "))]
     [(list 'string) "string"]
     [(list 'expression) "C statements"]
     [(list 'identifier) "C identifier or non-negative integer"]
+    [(list 'index) "position in the table; not configured"]
     [(list 'reference t) (format "name of a ~a" t)]
     [other (format "~s" other)]))
 
@@ -411,6 +587,12 @@
          (list (format "expected a non-empty string, got ~s" value)))]
     [(list 'expression)
      (if (string? value) '() (list (format "expected a string with C statements, got ~s" value)))]
+    [(list 'hex lo hi)
+     (if (and (exact-integer? value) (<= lo value hi))
+         '()
+         (list (format "expected an integer in [~a, ~a], got ~s" lo hi value)))]
+    [(list 'index)
+     (if (void? value) '() (list "the index is not configured; it is the position in the table"))]
     [(list 'identifier)
      (if (or (c-identifier? value) (and (exact-nonnegative-integer? value)))
          '()

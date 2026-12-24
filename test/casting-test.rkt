@@ -16,23 +16,31 @@
                 (lambda () (parameterize ([current-directory dir]) (thunk)))
                 (lambda () (delete-directory/files dir))))
 
+;; A configuration whose Can section carries the given parameters on
+;; top of a valid set of controllers and objects, so that only the
+;; problems of those parameters remain.
 (define (config-with entries)
-  (ecu 'test (list (module-config 'Can entries '())
+  (define objects
+    (list (instance 'controller 'c '())
+          (instance 'hth 'h '((controller . c) (handle . 0) (can-id . #x7E8)))
+          (instance 'hrh 'r '((controller . c) (handle . 0)))))
+  (define frames
+    (list (instance 'controller 'c '())
+          (instance 'tx-pdu 't '((controller . c) (hth . CAN_HTH_H) (can-id . #x7E8)))
+          (instance 'rx-pdu 'r '((controller . c) (hrh . CAN_HRH_R) (can-id . #x7E1)))))
+  (ecu 'test (list (module-config 'Can entries objects)
+                   (module-config 'CanIf '() frames)
+                   (module-config 'PduR '()
+                                   (list (instance 'route 'x '((source . canif-rx) (src-pdu . 0)
+                                                              (dest-pdu . 0) (dest-module . cantp)))))
                    (module-config 'CanTp '() '())
                    (module-config 'Dcm '() '())
                    (module-config 'Dem '() '())) (make-hash)))
 
-;; The problems that come from the empty CanTp section, removed so that the
-;; tests can look at the problems of the Can parameters only.
-(define (cantp-table-problems problems)
-  (filter (lambda (p) (eq? (problem-module p) 'CanTp)) problems))
-
-(define (cantp-free problems)
-  (remove* (cantp-table-problems problems) problems))
 
 ;; Reading and validating the example configuration.
 (check-equal? (ecu-name (read-config example)) 'lidar-demo)
-(check-equal? (map module-config-name (ecu-modules (read-config example))) '(Can CanTp Dcm Dem))
+(check-equal? (map module-config-name (ecu-modules (read-config example))) '(Can CanIf CanTp PduR Dcm Dem))
 (check-equal? (validate (read-config example)) '())
 
 ;; Value checks of every type.
@@ -47,7 +55,11 @@
 (check-not-false (member "Can: unknown parameter DoesNotExist" (validate (config-with (list (cons 'DoesNotExist #t))))))
 (check-not-false (member "Can: expected #t or #f, got 5" (validate (config-with (list (cons 'CanDevErrorDetect 5))))))
 (check-not-false (member "Can: expected one of (NONE MAIN_CORE SECONDARY_CORE), got NOWHERE" (validate (config-with (list (cons 'CanMultiCore 'NOWHERE))))))
-(check-equal? (cantp-free (problems-of (config-with '()))) '() "omitted parameters take their defaults")
+;; CanTp is left empty here; its problems are left out of the comparison.
+(define (non-cantp problems)
+  (filter (lambda (p) (not (eq? (problem-module p) (quote CanTp)))) problems))
+
+(check-equal? (non-cantp (problems-of (config-with (quote ())))) (quote ()) "omitted parameters take their defaults")
 
 ;; Invalid configuration files are rejected when read.
 (with-temp-directory
