@@ -20,10 +20,17 @@
          racket/string
          "schema.rkt")
 
+;; One problem of a configuration: the module (or #f for the file), the
+;; parameter (or #f when the module itself is the problem) and a message.
+(struct problem (module parameter message) #:transparent)
+
 (provide (struct-out ecu)
          (struct-out module-config)
+         (struct-out problem)
          read-config
-         validate)
+         problems-of
+         validate
+         problem->string)
 
 ;; One module section: the module name and its parameter values.
 (struct module-config (name values) #:transparent)
@@ -70,31 +77,44 @@
 (define (read-config path)
   (parse (read-syntax-of path)))
 
-;; Returns a list of problem strings: unknown modules, unknown parameters,
-;; missing parameters, type errors and range errors. An empty list means
-;; the configuration is valid.
-(define (validate config)
+;; Returns a list of problems: unknown modules, unknown parameters,
+;; missing modules, type errors and range errors. An empty list means the
+;; configuration is valid.
+(define (problems-of config)
   (define known (module-names))
   (append
    (for/list ([m (in-list (ecu-modules config))]
               #:unless (member (module-config-name m) known))
-     (format "module ~a is not configurable" (module-config-name m)))
-   (append-map validate-module (filter (lambda (m) (member (module-config-name m) known))
+     (problem (module-config-name m) #f
+              (format "module ~a is not configurable" (module-config-name m))))
+   (append-map module-problems (filter (lambda (m) (member (module-config-name m) known))
                                        (ecu-modules config)))
    (for/list ([name (in-list known)]
               #:unless (findf (lambda (m) (eq? (module-config-name m) name)) (ecu-modules config)))
-     (format "module ~a is missing from the configuration" name))))
+     (problem name #f (format "module ~a is missing from the configuration" name)))))
+
+;; The same problems as strings, one line each.
+(define (validate config)
+  (map problem->string (problems-of config)))
+
+;; One line per problem: "Module: message".
+(define (problem->string p)
+  (format "~a: ~a" (problem-module p) (problem-message p)))
 
 ;; Problems of one module section.
-(define (validate-module m)
-  (define s (schema-of (module-config-name m)))
+(define (module-problems m)
+  (define name (module-config-name m))
+  (define s (schema-of name))
   (define names (map car (module-config-values m)))
   (append
-   (for/list ([name (in-list names)] #:unless (parameter-of s name))
-     (format "~a: unknown parameter ~a" (module-config-name m) name))
-   (for/list ([name (in-list names)] #:when (> (count (lambda (n) (eq? n name)) names) 1))
-     (format "~a: parameter ~a is given more than once" (module-config-name m) name))
+   (for/list ([n (in-list names)] #:unless (parameter-of s n))
+     (problem name n (format "unknown parameter ~a" n)))
+   (for/list ([n (in-list names)] #:when (> (count (lambda (x) (eq? x n)) names) 1))
+     (problem name n (format "parameter ~a is given more than once" n)))
    (append-map (lambda (entry)
                  (define p (parameter-of s (car entry)))
-                 (if p (check-value p (cdr entry)) '()))
+                 (if p
+                     (for/list ([message (in-list (check-value p (cdr entry)))])
+                       (problem name (car entry) message))
+                     '()))
                (module-config-values m))))

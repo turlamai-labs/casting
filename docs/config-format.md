@@ -29,7 +29,7 @@
 
 ## 校验规则
 
-`casting check` 报告以下问题，任一问题存在时退出码为 1，`generate` 拒绝生成：
+`check` 报告以下问题，任一问题存在时 `check` 的输出非空、`generate` 拒绝生成：
 
 - 未知的模块或参数
 - 同一参数写了两次
@@ -50,6 +50,26 @@
     (DcmDslDiagResTimeoutMs 100))
   (module Dem
     (DemMaxEventEntries 64)))
+```
+
+## 命令行
+
+命令行程序是 `casting-cli`（仓库内用 `racket casting-cli.rkt` 运行，安装后是 `casting`）。参数写成 `key=value`，结果一律是 JSON：操作成功退出码 0，操作失败 1，命令行写错 2。
+
+| 操作 | 参数 | 成功时的输出 |
+| --- | --- | --- |
+| `version` | 无 | 版本字符串 |
+| `check` | `path` | 问题列表，每项含 `module`、`parameter`（有参数名时才有）、`message` |
+| `generate` | `path`，可选 `out`（默认 `config/generated`） | 写出的文件列表，每项含 `module`、`header`、`source` |
+| `explain` | 可选 `module`、`parameter` | 模块说明，含每个参数的 `name`、`macro`、`type`、`default`、`doc` |
+
+失败时输出 `{"error":{"code","message","data"}}`，`code` 是下列之一：`config-unreadable`（文件读不到）、`config-invalid`（不是合法的配置结构）、`invalid-config`（校验有问题，仅 `generate`）、`unknown-module`、`unknown-parameter`、`write-failed`。
+
+`generate` 只在配置没有任何问题时才写文件。
+
+```bash
+racket casting-cli.rkt explain module=Can parameter=CanMultiCore
+racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generated
 ```
 
 ## 后续
