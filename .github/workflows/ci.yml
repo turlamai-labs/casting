@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Bogdanp/setup-racket@v1.16
+        with:
+          version: 'stable'
+      - name: Unit tests
+        run: raco test blueprint/ test/
+      - name: Example configuration
+        run: racket blueprint.rkt check examples/lidar-demo.rkt

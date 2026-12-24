@@ -1,0 +1,4 @@
+compiled/
+/config/generated/
+*.rkt~
+.DS_Store
