@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0] - 2026-12-24
+
+### Added
+
+- Dcm 的 `rx-pdu`、`tx-pdu` 表：只给标识符的表（没有字段，不生成数组），生成 `DCM_RX_SDU_*`、`DCM_TX_SDU_*` 与计数宏，PduR 的路由可以引用 Dcm 的 PDU。
+- Can 的 `hrh` 表增加 `can-id` 字段（默认 0：接收控制器上的所有标识符）。
+- CanTp 的 `rx-sdu`、`tx-sdu` 表生成结构体第一个成员（朝向 PduR 的标识，即实例在表里的位置）。
+- 生成的 `CanTp_Cfg.h` 包含 `CanIf_Cfg.h`，`PduR_Cfg.h` 包含 `CanIf_Cfg.h`、`CanTp_Cfg.h`、`Dcm_Cfg.h`，跨模块引用的宏在生成的 C 文件里都有定义。
+- 示例配置补齐 Dcm 的 PDU，PduR 的 Dcm 侧改用生成的宏。
+
 ## [0.4.0] - 2026-12-24
 
 ### Added

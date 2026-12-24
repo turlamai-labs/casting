@@ -182,9 +182,8 @@
            (format "#include \"~a.h\"" base)
            (format "#include \"~a_Cfg.h\"" base)
            "")
-     (if (null? (schema-tables s))
-         '()
-         (append-map (lambda (t) (append (render-table m t) (list ""))) (schema-tables s)))
+     (append-map (lambda (t) (append (render-table m t) (list "")))
+                  (filter table-c-array (schema-tables s)))
      (render-root m)))
   (string-append (string-join lines "\n") "\n"))
 

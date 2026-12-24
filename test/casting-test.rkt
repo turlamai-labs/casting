@@ -34,7 +34,7 @@
                                    (list (instance 'route 'x '((source . canif-rx) (src-pdu . 0)
                                                               (dest-pdu . 0) (dest-module . cantp)))))
                    (module-config 'CanTp '() '())
-                   (module-config 'Dcm '() '())
+                   (module-config 'Dcm '() (list (instance 'rx-pdu 'request '()) (instance 'tx-pdu 'response '())))
                    (module-config 'Dem '() '())) (make-hash)))
 
 
