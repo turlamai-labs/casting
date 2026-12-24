@@ -2,7 +2,7 @@
 
 私有的 `chassis` 基础软件栈配置工具，Racket 实现。读取一份 ECU 配置文件，按各模块的参数模式校验，然后生成栈编译时使用的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
 
-**当前状态：阶段 0。** 只支持每个模块的一层标量参数；控制器、通道、帧、信号等多实例配置在后续阶段。现在还没有达到可用程度。
+**当前状态：阶段 1。** 支持各模块的标量参数和 CanTp 的表（通道、接收与发送 N-SDU）；Can 控制器表、Dcm 与 Dem 的表在后续阶段。现在还没有达到可用程度。
 
 本仓库为专有软件，版权归 Ren Ji (ren.ji) 所有，保留所有权利。访问本仓库不构成任何许可，详见 `LICENSE.txt`。
 
@@ -14,7 +14,7 @@
 racket casting-cli.rkt version
 racket casting-cli.rkt check path=examples/lidar-demo.rkt
 racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generated
-racket casting-cli.rkt explain module=Can parameter=CanMultiCore
+racket casting-cli.rkt explain module=CanTp
 ```
 
 | 操作 | 输入 | 输出 | 权限 |
@@ -22,7 +22,7 @@ racket casting-cli.rkt explain module=Can parameter=CanMultiCore
 | `version` | — | 版本字符串 | 读 |
 | `check` | `path` | 问题列表（模块、可选参数名、说明） | 读 |
 | `generate` | `path`，可选 `out`（默认 `config/generated`） | 写出的文件列表 | 写 |
-| `explain` | 可选 `module`、可选 `parameter` | 模块说明，含每个参数的宏名、类型、默认值和含义 | 读 |
+| `explain` | 可选 `module`、可选 `parameter` | 模块说明：每个参数和每个表的字段，含宏名、类型、默认值和含义 | 读 |
 
 同一组操作以 Racket 操作表的形式放在 `casting/core.rkt`（`call-operation`），agent 和后续的桌面界面调用的就是命令行调用的那一份。也可以安装为包，得到 `casting` 命令：
 

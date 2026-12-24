@@ -2,7 +2,7 @@
 
 Private, proprietary configuration tool for the `chassis` base software stack, written in Racket. It reads one ECU configuration file, validates it against the parameter schema of every module and generates the `<Module>_Cfg.h` and `<Module>_Cfg.c` files that the stack compiles.
 
-**Status: stage 0.** Only scalar module parameters are supported; controller, channel, frame and signal tables follow. Nothing is production ready yet.
+**Status: stage 1.** Scalar module parameters and the CanTp tables (channels, receive and transmit N-SDUs) are supported; Can controller tables, Dcm and Dem tables follow. Nothing is production ready yet.
 
 This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
 
@@ -14,7 +14,7 @@ The command line is `casting-cli`. Every command prints JSON and exits with 0 on
 racket casting-cli.rkt version
 racket casting-cli.rkt check path=examples/lidar-demo.rkt
 racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generated
-racket casting-cli.rkt explain module=Can parameter=CanMultiCore
+racket casting-cli.rkt explain module=CanTp
 ```
 
 | Operation | Input | Output | Permission |
@@ -22,7 +22,7 @@ racket casting-cli.rkt explain module=Can parameter=CanMultiCore
 | `version` | — | version string | read |
 | `check` | `path` | list of problems (module, optional parameter, message) | read |
 | `generate` | `path`, optional `out` (default `config/generated`) | list of written files | write |
-| `explain` | optional `module`, optional `parameter` | module documentation with every parameter's macro, type, default and meaning | read |
+| `explain` | optional `module`, optional `parameter` | module documentation: every parameter and every table field with its macro, type, default and meaning | read |
 
 The same operations are available as a Racket table in `casting/core.rkt` (`call-operation`), so agents and the upcoming desktop GUI call exactly what the command line calls. Install as a package to get the `casting` command:
 
