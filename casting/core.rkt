@@ -40,11 +40,16 @@
 
 ;; ------------------------------------------------------------ schema
 
+;; One problem. `line` and `column` (1-based) point at the entry in the
+;; configuration file; they are absent when the problem is a module the
+;; file does not contain at all.
 (define ConfigProblem
   (schema-record "ConfigProblem"
                  (list (schema-field "module" String)
                        (schema-field "parameter" (optional-type String))
-                       (schema-field "message" String))))
+                       (schema-field "message" String)
+                       (schema-field "line" (optional-type Int64))
+                       (schema-field "column" (optional-type Int64)))))
 
 (define ParameterDoc
   (schema-record "ParameterDoc"
@@ -100,9 +105,12 @@
 
 (define (problem->value p)
   (define parameter (problem-parameter p))
+  (define place (problem-location p))
   (hash "module" (symbol->string (problem-module p))
         "parameter" (if parameter (symbol->string parameter) app-null)
-        "message" (problem-message p)))
+        "message" (problem-message p)
+        "line" (if place (car place) app-null)
+        "column" (if place (+ 1 (cdr place)) app-null)))
 
 ;; The configuration document value or an app-error: unreadable, invalid
 ;; or with problems.

@@ -35,7 +35,7 @@
   (values code (get-output-string out)))
 
 ;; version
-(check-equal? (request "version") "0.1.0")
+(check-equal? (request "version") "0.2.0")
 
 ;; check: a valid configuration yields no problems
 (check-equal? (request "check" (cons "path" (path->string example))) '())
@@ -87,7 +87,7 @@
 ;; command line: JSON on stdout and the documented exit codes
 (let-values ([(code out) (run-cli "version")])
   (check-equal? code 0)
-  (check-equal? (string-trim out) "\"0.1.0\""))
+  (check-equal? (string-trim out) "\"0.2.0\""))
 
 (let-values ([(code out) (run-cli "check" (format "path=~a" example))])
   (check-equal? code 0)

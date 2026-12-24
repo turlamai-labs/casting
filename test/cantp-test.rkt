@@ -94,6 +94,19 @@
                               (rx-sdu request (channel diag) (frame 1))))
               '())
 (check-not-false (member "CanTp: at least one channel is required" (messages-of '())))
+
+;; Problems point at the entry in the file and name the closest known
+;; name, so that an agent can fix the file without reading the schema.
+(let-values ([(section problems) (cantp '((channel diag (flow-control answr))
+                                          (tx-sdu answer (channel diag) (frame 1))))])
+  (define dangling (findf (lambda (p) (string-contains? (problem-message p) "no tx-sdu")) problems))
+  (check-equal? (car (problem-location dangling)) 1)
+  (check-true (> (cdr (problem-location dangling)) 0))
+  (check-not-false (string-contains? (problem-message dangling) "did you mean answer?")))
+(let-values ([(section problems) (cantp '((channel diag (stmin 1) (stmin 2))))])
+  (define duplicate (findf (lambda (p) (string-contains? (problem-message p) "more than once")) problems))
+  (check-equal? (problem-parameter duplicate) 'stmin)
+  (check-equal? (car (problem-location duplicate)) 1))
 (check-not-false (member "CanTp: a send-only channel does not send flow control frames, so flow-control is not allowed"
                         (messages-of (list '(channel diag (mode send-only) (flow-control answer))
                                           '(tx-sdu answer (channel diag) (frame 1))))))

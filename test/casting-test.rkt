@@ -20,7 +20,7 @@
   (ecu 'test (list (module-config 'Can entries '())
                    (module-config 'CanTp '() '())
                    (module-config 'Dcm '() '())
-                   (module-config 'Dem '() '()))))
+                   (module-config 'Dem '() '())) (make-hash)))
 
 ;; The problems that come from the empty CanTp section, removed so that the
 ;; tests can look at the problems of the Can parameters only.
