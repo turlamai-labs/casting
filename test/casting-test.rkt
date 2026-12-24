@@ -17,13 +17,22 @@
                 (lambda () (delete-directory/files dir))))
 
 (define (config-with entries)
-  (ecu 'test (list (module-config 'Can entries)
-                   (module-config 'Dcm '())
-                   (module-config 'Dem '()))))
+  (ecu 'test (list (module-config 'Can entries '())
+                   (module-config 'CanTp '() '())
+                   (module-config 'Dcm '() '())
+                   (module-config 'Dem '() '()))))
+
+;; The problems that come from the empty CanTp section, removed so that the
+;; tests can look at the problems of the Can parameters only.
+(define (cantp-table-problems problems)
+  (filter (lambda (p) (eq? (problem-module p) 'CanTp)) problems))
+
+(define (cantp-free problems)
+  (remove* (cantp-table-problems problems) problems))
 
 ;; Reading and validating the example configuration.
 (check-equal? (ecu-name (read-config example)) 'lidar-demo)
-(check-equal? (map module-config-name (ecu-modules (read-config example))) '(Can Dcm Dem))
+(check-equal? (map module-config-name (ecu-modules (read-config example))) '(Can CanTp Dcm Dem))
 (check-equal? (validate (read-config example)) '())
 
 ;; Value checks of every type.
@@ -35,10 +44,10 @@
 (check-not-equal? (check-value (parameter 'P "P" '(enum ("P_A" A) ("P_B" B)) 'A "doc") 'C) '())
 
 ;; Configuration problems.
-(check-not-equal? (validate (config-with (list (cons 'DoesNotExist #t)))) '())
-(check-not-equal? (validate (config-with (list (cons 'CanDevErrorDetect 5)))) '())
-(check-not-equal? (validate (config-with (list (cons 'CanMultiCore 'NOWHERE)))) '())
-(check-equal? (validate (config-with '())) '() "omitted parameters take their defaults")
+(check-not-false (member "Can: unknown parameter DoesNotExist" (validate (config-with (list (cons 'DoesNotExist #t))))))
+(check-not-false (member "Can: expected #t or #f, got 5" (validate (config-with (list (cons 'CanDevErrorDetect 5))))))
+(check-not-false (member "Can: expected one of (NONE MAIN_CORE SECONDARY_CORE), got NOWHERE" (validate (config-with (list (cons 'CanMultiCore 'NOWHERE))))))
+(check-equal? (cantp-free (problems-of (config-with '()))) '() "omitted parameters take their defaults")
 
 ;; Invalid configuration files are rejected when read.
 (with-temp-directory
@@ -50,7 +59,7 @@
 ;; Generated header: configured value, default value and enum macro.
 (with-temp-directory
  (lambda ()
-   (define m (module-config 'Can (list (cons 'CanDevErrorDetect #t) (cons 'CanMultiCore 'MAIN_CORE))))
+   (define m (module-config 'Can (list (cons 'CanDevErrorDetect #t) (cons 'CanMultiCore 'MAIN_CORE)) '()))
    (define written (generate-module m (current-directory)))
    (check-equal? (length written) 2)
    (define header (file->string (build-path "Can_Cfg.h")))

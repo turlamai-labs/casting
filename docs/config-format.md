@@ -7,34 +7,49 @@
 ```racket
 (ecu <ECU 名>
   (module <模块名>
-    (<参数名> <值>)
+    (<参数名> <值>)              标量参数
+    (<表名> <实例名>             表的一个实例
+      (<字段名> <值>)
+      ...)
     ...)
   ...)
 ```
 
 - ECU 名是符号，以字母开头，只含字母、数字、`-`、`_`。
-- 模块名与 chassis 的模块名一致（`Can`、`Dcm`、`Dem`……），每个可配置模块都必须出现，哪怕没有写任何参数。
+- 模块名与 chassis 的模块名一致（`Can`、`CanTp`、`Dcm`、`Dem`……），每个可配置模块都必须出现，哪怕没有写任何参数。
 - 参数名与 `casting/schema.rkt` 里的名字一致；没写的参数取默认值。
+- 表名（如 CanTp 的 `channel`、`rx-sdu`、`tx-sdu`）和字段名都是小写单词，不会与参数名混淆。实例名在同一个表内唯一，是其他字段引用它时用的名字。
 
 ## 值的类型
 
 | 类型 | 写法 | 生成结果 |
 | --- | --- | --- |
 | 布尔 | `#t` 或 `#f` | `STD_ON` 或 `STD_OFF` |
-| 整数 | 十进制整数，须在范围内 | `(500U)` |
+| 整数 | 整数，须在范围内；`#xFF` 这样的写法按 Racket 读成整数 | `(500U)` |
 | 枚举 | 符号，须是列出的选项之一 | 对应的 C 宏名 |
 | 字符串 | 非空字符串 | 带引号的 C 字符串 |
+| C 语句 | 字符串，内容原样写入宏 | 原样 |
+| 标识符 | C 标识符或非负整数 | 原样或 `(0U)` |
+| 引用 | 同一模块里某个表实例的名字 | 该实例的宏，如 `CANTP_TX_SDU_DIAG_RESPONSE` |
 
 注意布尔值是 `#t` / `#f`，不是 `true` / `false`。
+
+每个参数和字段的类型、范围、默认值和含义都可以用 `explain` 查到：
+
+```bash
+racket casting-cli.rkt explain module=CanTp
+```
 
 ## 校验规则
 
 `check` 报告以下问题，任一问题存在时 `check` 的输出非空、`generate` 拒绝生成：
 
-- 未知的模块或参数
-- 同一参数写了两次
+- 未知的模块、参数或表
+- 同一参数、同一字段或同一实例名写了两次
 - 值的类型不符或超出范围
-- 缺少某个可配置模块
+- 缺少某个可配置模块、某个必需的字段，或某个表里一个实例都没有
+- 引用了不存在的实例
+- 跨字段的规则，例如 CanTp 的通道只有在只发送（`send-only`）时才可以不写 `flow-control`
 
 ## 示例
 
@@ -45,12 +60,43 @@
   (module Can
     (CanDevErrorDetect #t)
     (CanVersionInfoApi #t))
+  (module CanTp
+    (CanTpDevErrorDetect #t)
+    (CanTpPaddingByte #xAA)
+    (channel diag
+      (mode send-receive)
+      (addressing normal)
+      (flow-control diag-response)
+      (wft-max 2)
+      (stmin 5)
+      (block-size 2)
+      (n-as 100)
+      (n-ar 100)
+      (n-bs 1000)
+      (n-cr 1000))
+    (rx-sdu diag-request-physical
+      (channel diag)
+      (frame CANIF_RX_DIAG_PHYS_REQUEST)
+      (addressing physical))
+    (rx-sdu diag-request-functional
+      (channel diag)
+      (frame CANIF_RX_DIAG_FUNC_REQUEST)
+      (addressing functional))
+    (tx-sdu diag-response
+      (channel diag)
+      (frame CANIF_TX_DIAG_RESPONSE)))
   (module Dcm
     (DcmDslDiagReqTimeoutMs 50)
     (DcmDslDiagResTimeoutMs 100))
   (module Dem
     (DemMaxEventEntries 64)))
 ```
+
+生成的 `CanTp_Cfg.h` 里，每个实例得到一个供上层引用的宏：通道 `diag` 是 `CANTP_CHANNEL_DIAG`，接收 N-SDU `diag-request-physical` 是 `CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL`，以此类推；表的大小是 `CANTP_CHANNEL_COUNT`、`CANTP_RX_SDU_COUNT`、`CANTP_TX_SDU_COUNT`。`CanTp_Cfg.c` 里的数组按配置文件的顺序排列，每个值后面用注释标出它来自哪个字段，所以生成的文件可以对照配置文件直接阅读。
+
+## 后续
+
+目前只有 CanTp 有表。下一步是 Can 的控制器与通道、Dcm 的服务与连接、Dem 的事件，以及从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
 
 ## 命令行
 
@@ -61,7 +107,7 @@
 | `version` | 无 | 版本字符串 |
 | `check` | `path` | 问题列表，每项含 `module`、`parameter`（有参数名时才有）、`message` |
 | `generate` | `path`，可选 `out`（默认 `config/generated`） | 写出的文件列表，每项含 `module`、`header`、`source` |
-| `explain` | 可选 `module`、`parameter` | 模块说明，含每个参数的 `name`、`macro`、`type`、`default`、`doc` |
+| `explain` | 可选 `module`、`parameter` | 模块说明：`parameters` 含每个参数的 `name`、`macro`、`type`、`default`、`doc`；`tables` 含每个表的 `name`、`macro`、`doc` 和 `fields`（字段同上，必需字段的 `default` 为空） |
 
 失败时输出 `{"error":{"code","message","data"}}`，`code` 是下列之一：`config-unreadable`（文件读不到）、`config-invalid`（不是合法的配置结构）、`invalid-config`（校验有问题，仅 `generate`）、`unknown-module`、`unknown-parameter`、`write-failed`。
 

@@ -53,7 +53,7 @@
                       (request "check" (cons "path" (path->string bad-config)))))
 (check-not-false (member "expected #t or #f, got 5" messages))
 (check-not-false (member "unknown parameter Nope" messages))
-(check-false (member "module Dem is missing from the configuration" messages))
+(check-not-false (member "module CanTp is missing from the configuration" messages))
 (delete-file bad-config)
 
 ;; generate: a configuration with problems is refused
@@ -64,7 +64,7 @@
 (let ([dir (make-temporary-file "casting-out~a" 'directory)])
   (define written (request "generate" (cons "path" (path->string example))
                            (cons "out" (path->string dir))))
-  (check-equal? (map (lambda (f) (hash-ref f "module")) written) '("Can" "Dcm" "Dem"))
+  (check-equal? (map (lambda (f) (hash-ref f "module")) written) '("Can" "CanTp" "Dcm" "Dem"))
   (check-true (file-exists? (build-path dir "Can_Cfg.h")))
   (check-true (file-exists? (build-path dir "Dem_Cfg.c")))
   (delete-directory/files dir))
@@ -78,7 +78,7 @@
 (check-equal? (hash-ref doc "default") "NONE")
 
 (check-equal? (map (lambda (m) (hash-ref m "name")) (request "explain"))
-              '("Can" "Dcm" "Dem"))
+              '("Can" "CanTp" "Dcm" "Dem"))
 (check-equal? (app-error-code (refusal "explain" (cons "module" "Nope")))
               "unknown-module")
 (check-equal? (app-error-code (refusal "explain" (cons "module" "Can") (cons "parameter" "Nope")))

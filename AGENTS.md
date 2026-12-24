@@ -20,8 +20,8 @@
 ## 源码地图
 
 - `casting/core.rkt` — 操作表 `casting-table` 与输出记录（问题、参数说明、生成文件）；错误码也只在这里定义。
-- `casting/schema.rkt` — 参数模式：参数名、C 宏名、类型、默认值、范围、含义。校验、生成、`explain` 都从这里取。
-- `casting/config.rkt` — 配置文件读取与校验，输出 `problem` 列表。
+- `casting/schema.rkt` — 配置模式：标量参数，以及表（字段、C 结构、数组、标识宏前缀、跨字段规则）和根结构。校验、生成、`explain` 都从这里取。
+- `casting/config.rkt` — 配置文件读取与校验（参数、表实例、引用），输出 `problem` 列表。
 - `casting/generate.rkt` — 渲染 `<Module>_Cfg.h` / `<Module>_Cfg.c`。
 - `casting/main.rkt` — `keel/cli` 的 `operations-cli` 薄壳，不自写参数解析和 help。
 - `docs/config-format.md` — 配置文件格式与命令行。
@@ -33,7 +33,7 @@ raco test casting/ test/
 racket casting-cli.rkt check path=examples/lidar-demo.rkt
 ```
 
-新增一个参数必须同时补：模式定义（含 `doc`）、一个合法值和一个非法值的测试。新增一个操作必须同时补：`core.rkt` 表项与错误码、`test/core-test.rkt` 的表级测试和命令行测试、`docs/config-format.md` 与两份 README 的操作表。
+新增一个参数或表的字段必须同时补：模式定义（含 `doc`）、一个合法值和一个非法值的测试；新增一个表还要在 `docs/config-format.md` 和示例里出现。新增一个操作必须同时补：`core.rkt` 表项与错误码、`test/core-test.rkt` 的表级测试和命令行测试、`docs/config-format.md` 与两份 README 的操作表。
 
 ## 家族契约
 
@@ -46,7 +46,8 @@ racket casting-cli.rkt check path=examples/lidar-demo.rkt
 ## 本仓不变式
 
 - 配置文件按数据读取，不执行其中任何内容。
-- 生成的宏名必须与 chassis 各模块头文件一致；两边改同一参数时在各自 CHANGELOG 登记版本对应关系。
+- 生成的宏名、结构体成员顺序必须与 chassis 各模块头文件（`<Module>_Types.h`）一致；两边改同一参数时在各自 CHANGELOG 登记版本对应关系。
+- 生成的 C 文件必须能对照配置文件阅读：数组按配置顺序，每个值带字段名注释；表名与字段名一律小写，不与参数名混淆。
 - 开发走分支和 PR，CI 通过后合并到 `main`；提交说明英文、祈使句，前缀 `schema:`、`cli:`、`generate:`、`docs:`、`ci:`。
 
 ## 当前决策

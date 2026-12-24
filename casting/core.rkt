@@ -57,7 +57,26 @@
 (define ModuleDoc
   (schema-record "ModuleDoc"
                  (list (schema-field "name" String)
-                       (schema-field "parameters" (list-type (reference-type "ParameterDoc"))))))
+                       (schema-field "parameters" (list-type (reference-type "ParameterDoc")))
+                       (schema-field "tables" (list-type (reference-type "TableDoc"))))))
+
+;; One field of a table: the default is absent when the field is required.
+(define FieldDoc
+  (schema-record "FieldDoc"
+                 (list (schema-field "name" String)
+                       (schema-field "macro" String)
+                       (schema-field "type" String)
+                       (schema-field "default" (optional-type String))
+                       (schema-field "doc" String))))
+
+;; One table of instances: its word in the configuration file, the C array
+;; it becomes and its fields.
+(define TableDoc
+  (schema-record "TableDoc"
+                 (list (schema-field "name" String)
+                       (schema-field "macro" String)
+                       (schema-field "doc" String)
+                       (schema-field "fields" (list-type (reference-type "FieldDoc"))))))
 
 (define GeneratedFile
   (schema-record "GeneratedFile"
@@ -67,7 +86,7 @@
 
 (define casting-schema
   (make-app-schema "casting" 1
-                   #:records (list ConfigProblem ParameterDoc ModuleDoc GeneratedFile)))
+                   #:records (list ConfigProblem ParameterDoc ModuleDoc FieldDoc TableDoc GeneratedFile)))
 
 ;; ------------------------------------------------------------ helpers
 
@@ -82,7 +101,7 @@
 (define (problem->value p)
   (define parameter (problem-parameter p))
   (hash "module" (symbol->string (problem-module p))
-        "parameter" (and parameter (symbol->string parameter))
+        "parameter" (if parameter (symbol->string parameter) app-null)
         "message" (problem-message p)))
 
 ;; The configuration document value or an app-error: unreadable, invalid
@@ -142,20 +161,34 @@
                                  "header" (path->string (first written))
                                  "source" (path->string (second written)))))]))))
 
-;; The configuration file spelling of a default value.
-(define (default->string p)
-  (match (parameter-default p)
+;; The configuration file spelling of a default value; #f when there is none.
+(define (default->string d)
+  (match d
     [(? boolean? b) (if b "#t" "#f")]
     [(? symbol? s) (symbol->string s)]
     [(? string? s) s]
-    [other (format "~a" other)]))
+    [(? exact-integer? n) (number->string n)]
+    [_ #f]))
 
 (define (parameter->doc p)
   (hash "name" (symbol->string (parameter-name p))
         "macro" (macro-name p)
-        "type" (type->string p)
-        "default" (default->string p)
+        "type" (parameter-type->string p)
+        "default" (or (default->string (parameter-default p)) app-null)
         "doc" (parameter-doc p)))
+
+(define (field->doc f)
+  (hash "name" (symbol->string (field-name f))
+        "macro" (field-c f)
+        "type" (type->string (field-type f))
+        "default" (or (default->string (field-default f)) app-null)
+        "doc" (field-doc f)))
+
+(define (table->doc t)
+  (hash "name" (symbol->string (table-name t))
+        "macro" (table-id-prefix t)
+        "doc" (table-doc t)
+        "fields" (map field->doc (table-fields t))))
 
 (define explain-op
   (make-operation "explain"
@@ -182,7 +215,9 @@
                        (for/list ([s (in-list (filtered-schemas module-name))])
                          (hash "name" (symbol->string (schema-module s))
                                "parameters" (for/list ([p (in-list (filtered-parameters s parameter-name))])
-                                             (parameter->doc p))))]))))
+                                               (parameter->doc p))
+                               "tables" (for/list ([t (in-list (schema-tables s))])
+                                           (table->doc t))))]))))
 
 (define (filtered-schemas module-name)
   (filter (lambda (s) (or (not module-name)

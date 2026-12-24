@@ -24,3 +24,4 @@ jobs:
         run: |
           racket casting-cli.rkt version
           racket casting-cli.rkt check path=examples/lidar-demo.rkt
+          racket casting-cli.rkt explain module=CanTp > /dev/null
