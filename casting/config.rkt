@@ -21,6 +21,7 @@
          racket/match
          racket/port
          racket/string
+         racket/file
          "schema.rkt")
 
 ;; One problem of a configuration: the module, the location (the parameter
@@ -35,38 +36,50 @@
 ;; table instances, in the order written.
 (struct module-config (name values instances) #:transparent)
 
+;; Where an entry is in the file: 1-based line and 0-based column for
+;; messages, and the character offsets [start, end) of the entry for
+;; editing the text in place.
+(struct place (line column start end) #:transparent)
+
 ;; The whole configuration: the ECU name, the module sections and the
 ;; places of the entries in the file, keyed by the parsed datum.
 (struct ecu (name modules positions) #:transparent)
 
 ;; Where each parsed entry came from: an eq? hash from an entry pair, an
-;; instance or a module section to (line . column). Filled while reading;
-;; consulted while validating.
+;; instance or a module section to its place. Filled while reading;
+;; consulted while validating and editing.
 (define current-positions (make-parameter (make-hash)))
 
 (provide (struct-out ecu)
+         (struct-out place)
          (struct-out module-config)
          (struct-out instance)
          (struct-out problem)
          read-config
+         parse-text
          problems-of
          validate
          problem->string
          instances-of
          instance-named
-         value-of-field)
+         value-of-field
+         place-of)
 
-;; Reads a configuration file and returns its syntax. Errors are raised as
-;; exn:fail with the file name in the message.
-(define (read-syntax-of path)
+;; Parses the text of a configuration file. Every entry remembers where in
+;; the text it is, so that problems can point at it and edits can replace
+;; it without touching the rest of the file.
+(define (parse-text text)
+  (define positions (make-hash))
+  (define datum
+    (parameterize ([current-positions positions])
+      (with-input-from-string text
+        (lambda ()
+          (port-count-lines! (current-input-port))
+          (unwrap (read-syntax 'config (current-input-port)) positions)))))
   (with-handlers ([exn:fail? (lambda (e)
-                               (raise (exn:fail:filesystem
-                                       (format "~a: ~a" path (exn-message e))
-                                       (current-continuation-marks))))])
-    (with-input-from-file path
-      (lambda ()
-        (port-count-lines! (current-input-port))
-        (read-syntax (object-name (current-input-port)) (current-input-port))))))
+                               (raise (exn:fail:filesystem (exn-message e)
+                                                           (current-continuation-marks))))])
+    (parameterize ([current-positions positions]) (parse-datum datum))))
 
 ;; Converts syntax into plain data and records where every list started,
 ;; so that a problem can point at its place in the file.
@@ -75,17 +88,16 @@
   (cond
     [(list? e)
      (define items (map (lambda (item) (unwrap item positions)) e))
-     (hash-set! positions items (cons (syntax-line stx) (syntax-column stx)))
+     (hash-set! positions items (place (syntax-line stx) (syntax-column stx)
+                                       (sub1 (syntax-position stx))
+                                       (+ (sub1 (syntax-position stx)) (syntax-span stx))))
      items]
     [(syntax? e) (unwrap e positions)]
     [else e]))
 
-;; Converts the syntax read from a file into an ecu value.
-(define (parse stx)
-  (define positions (make-hash))
-  (define datum (unwrap stx positions))
-  (parameterize ([current-positions positions])
-    (parse-datum datum)))
+;; The place of a parsed entry, or #f when it was not read from a file.
+(define (place-of config datum)
+  (hash-ref (or (ecu-positions config) (make-hash)) datum #f))
 
 (define (parse-datum stx)
   (match stx
@@ -142,7 +154,11 @@
 
 ;; Reads and parses a configuration file.
 (define (read-config path)
-  (parse (read-syntax-of path)))
+  (with-handlers ([exn:fail:filesystem? (lambda (e)
+                                          (raise (exn:fail:filesystem
+                                                  (format "~a: ~a" path (exn-message e))
+                                                  (current-continuation-marks))))])
+    (parse-text (file->string path))))
 
 ;; The instances of one table of one module section.
 (define (instances-of m name)
