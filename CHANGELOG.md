@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-12-24
 
 ### Added
 
@@ -14,6 +14,9 @@
 - CI 安装固定提交的 keel，并运行命令行入口。
 - 配置表：CanTp 的 `channel`、`rx-sdu`、`tx-sdu`，含字段类型、默认值、引用和跨字段规则；生成 `CanTp_Cfg.h/.c` 的表数组、计数宏、实例标识宏和根结构。
 - `explain` 输出表的字段说明。
+- 校验问题带文件位置（`line`、`column`，从 1 起），未知或引用错误的名字附上“did you mean”最近合法名。
+- MCP 服务器 `casting-mcp.rkt`（stdio，基于 `mcp-stdio`）：操作表里的每个操作是一个工具，参数、输出、错误码与命令行一致。
+- `docs/agent.md`：agent 使用约定（入口、工作流、输出与权限）。
 
 ### Changed
 

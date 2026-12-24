@@ -13,18 +13,20 @@
 | 入口 | 技术栈 | 目录 | 状态 |
 | --- | --- | --- | --- |
 | agent 入口（CLI） | Racket + `keel/cli` | `casting-cli.rkt`（可执行名 `casting-cli`） | 可用：`version`、`check`、`generate`、`explain` |
+| agent 入口（MCP） | Racket + `mcp-stdio` | `casting-mcp.rkt`（stdio） | 可用：与 CLI 同一张操作表，每个操作一个工具 |
 | 桌面界面 | Glaze | `gui/` | 规划 |
 
-核心用例都在 `casting/core.rkt` 的操作表上（用例名、输入结构、输出 JSON、权限）；CLI 与后续的 MCP、GUI 都只是它的薄适配层，不单独持有逻辑。
+核心用例都在 `casting/core.rkt` 的操作表上（用例名、输入结构、输出 JSON、权限）；CLI、MCP 与 GUI 都只是它的薄适配层，不单独持有逻辑。agent 的使用方式见 `docs/agent.md`：先 `explain` 问结构，再写配置、`check`、`generate`；只按错误码分支。
 
 ## 源码地图
 
 - `casting/core.rkt` — 操作表 `casting-table` 与输出记录（问题、参数说明、生成文件）；错误码也只在这里定义。
 - `casting/schema.rkt` — 配置模式：标量参数，以及表（字段、C 结构、数组、标识宏前缀、跨字段规则）和根结构。校验、生成、`explain` 都从这里取。
-- `casting/config.rkt` — 配置文件读取与校验（参数、表实例、引用），输出 `problem` 列表。
+- `casting/config.rkt` — 配置文件读取（保留每个条目的位置）与校验（参数、表实例、引用），输出 `problem` 列表。
 - `casting/generate.rkt` — 渲染 `<Module>_Cfg.h` / `<Module>_Cfg.c`。
 - `casting/main.rkt` — `keel/cli` 的 `operations-cli` 薄壳，不自写参数解析和 help。
-- `docs/config-format.md` — 配置文件格式与命令行。
+- `casting-mcp.rkt` — `mcp-stdio` 把操作表列成 MCP 工具，不另写协议层。
+- `docs/config-format.md` — 配置文件格式与命令行；`docs/agent.md` — agent 使用约定。
 
 ## 必须通过的验证
 
@@ -37,7 +39,7 @@ racket casting-cli.rkt check path=examples/lidar-demo.rkt
 
 ## 家族契约
 
-- 依赖 `keel`（`keel/cli`、`keel/operation`、`keel/schema`、`keel/error`），CI 固定到一个提交安装；`keel` 接口变了就跟着改，不在本仓包一层。
+- 依赖 `keel`（`keel/cli`、`keel/operation`、`keel/schema`、`keel/error`），CI 固定到一个提交安装；`keel` 接口变了就跟着改，不在本仓包一层。依赖 `mcp-stdio` 的 `tools-from-operations` 暴露操作表，不手写 MCP 协议。
 - CLI 不加载任何界面运行环境；GUI（Glaze）只能调用 `casting/core.rkt`，不得复制逻辑。
 - 配置文件按数据读取，不执行其中任何内容；生成物只写入命令行指定的目录，测试只写临时目录。
 - 不提交 `compiled/`、`config/generated/`；仓库里不出现公司名、客户名、内部文档编号和真实通信矩阵，示例一律合成。
@@ -46,6 +48,7 @@ racket casting-cli.rkt check path=examples/lidar-demo.rkt
 ## 本仓不变式
 
 - 配置文件按数据读取，不执行其中任何内容。
+- agent 优先：任何新能力先进操作表（参数有类型、输出有结构、失败有稳定错误码和结构化 `data`），再由 CLI、MCP、GUI 适配；校验问题必须能让 agent 直接修——带文件位置，未知名字附最近的合法名。
 - 生成的宏名、结构体成员顺序必须与 chassis 各模块头文件（`<Module>_Types.h`）一致；两边改同一参数时在各自 CHANGELOG 登记版本对应关系。
 - 生成的 C 文件必须能对照配置文件阅读：数组按配置顺序，每个值带字段名注释；表名与字段名一律小写，不与参数名混淆。
 - 开发走分支和 PR，CI 通过后合并到 `main`；提交说明英文、祈使句，前缀 `schema:`、`cli:`、`generate:`、`docs:`、`ci:`。

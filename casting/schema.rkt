@@ -53,7 +53,8 @@
          macro-name
          type->string
          parameter-type->string
-         c-identifier?)
+         c-identifier?
+         suggest)
 
 ;; name: the symbol used in configuration files
 ;; macro: the C macro name written into <Module>_Cfg.h
@@ -340,6 +341,38 @@
   (and (symbol? v)
        (regexp-match? #px"^[A-Za-z_][A-Za-z0-9_]*$" (symbol->string v))
        #t))
+
+;; The name among the known ones that the person most likely meant: the
+;; one with the smallest edit distance, when that distance is at most two
+;; and the name is not itself known. Used to turn "unknown parameter" into
+;; "unknown parameter X; did you mean Y?".
+(define (suggest name known)
+  (define text (and (symbol? name) (string-downcase (symbol->string name))))
+  (define candidates
+    (for/list ([k (in-list known)]
+               #:when (symbol? k)
+               [d (in-value (edit-distance text (string-downcase (symbol->string k))))]
+               #:when (<= d 2))
+      (cons d k)))  (define best (foldl (lambda (a b) (if (or (not b) (< (car a) (car b))) a b)) #f candidates))
+  (and best (cdr best)))
+
+;; Number of single-character insertions, deletions and substitutions that
+;; turn one string into the other.
+(define (edit-distance a b)
+  (define m (string-length a))
+  (define n (string-length b))
+  (define previous (list->vector (build-list (+ n 1) values)))
+  (define last-row
+    (for/fold ([prev previous]) ([i (in-range 1 (+ m 1))])
+      (define row (make-vector (+ n 1) 0))
+      (vector-set! row 0 i)
+      (for ([j (in-range 1 (+ n 1))])
+        (vector-set! row j
+                     (min (+ (vector-ref row (- j 1)) 1)
+                          (+ (vector-ref prev j) 1)
+                          (+ (vector-ref prev (- j 1)) (if (char=? (string-ref a (- i 1)) (string-ref b (- j 1))) 0 1)))))
+      row))
+  (vector-ref last-row n))
 
 ;; A short human readable description of a type, used by the `explain`
 ;; operation.

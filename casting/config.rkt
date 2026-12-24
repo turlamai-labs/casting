@@ -24,8 +24,8 @@
          "schema.rkt")
 
 ;; One problem of a configuration: the module, the location (the parameter
-;; name, the table word or #f) and a message.
-(struct problem (module parameter message) #:transparent)
+;; name, the table word or #f), the message and the place in the file.
+(struct problem (module parameter message location) #:transparent)
 
 ;; One instance of a table: the table word, its name and its configured
 ;; fields as an association list.
@@ -35,8 +35,14 @@
 ;; table instances, in the order written.
 (struct module-config (name values instances) #:transparent)
 
-;; The whole configuration: the ECU name and the module sections.
-(struct ecu (name modules) #:transparent)
+;; The whole configuration: the ECU name, the module sections and the
+;; places of the entries in the file, keyed by the parsed datum.
+(struct ecu (name modules positions) #:transparent)
+
+;; Where each parsed entry came from: an eq? hash from an entry pair, an
+;; instance or a module section to (line . column). Filled while reading;
+;; consulted while validating.
+(define current-positions (make-parameter (make-hash)))
 
 (provide (struct-out ecu)
          (struct-out module-config)
@@ -60,13 +66,31 @@
     (with-input-from-file path
       (lambda ()
         (port-count-lines! (current-input-port))
-        (read)))))
+        (read-syntax (object-name (current-input-port)) (current-input-port))))))
+
+;; Converts syntax into plain data and records where every list started,
+;; so that a problem can point at its place in the file.
+(define (unwrap stx positions)
+  (define e (syntax-e stx))
+  (cond
+    [(list? e)
+     (define items (map (lambda (item) (unwrap item positions)) e))
+     (hash-set! positions items (cons (syntax-line stx) (syntax-column stx)))
+     items]
+    [(syntax? e) (unwrap e positions)]
+    [else e]))
 
 ;; Converts the syntax read from a file into an ecu value.
 (define (parse stx)
+  (define positions (make-hash))
+  (define datum (unwrap stx positions))
+  (parameterize ([current-positions positions])
+    (parse-datum datum)))
+
+(define (parse-datum stx)
   (match stx
     [(list 'ecu name sections ...)
-     (ecu (check-name name) (map parse-section sections))]
+     (ecu (check-name name) (map parse-section sections) (current-positions))]
     [else (error 'casting "the configuration must start with (ecu <name> ...)")]))
 
 (define (check-name name)
@@ -89,12 +113,18 @@
            [(and (pair? e) (symbol? (car e)) (> (length e) 2))
             (error 'casting "unknown table ~a in module ~a" (car e) name)]
            [else (values (cons (parse-parameter e) params) instances)])))
-     (module-config name params instances)]
+     (keep-place section (module-config name params instances))]
     [else (error 'casting "expected (module <Name> ...), got ~s" section)]))
+
+;; A parsed entry keeps the place of the syntax it came from.
+(define (keep-place source target)
+  (define place (hash-ref (current-positions) source #f))
+  (if place (hash-set! (current-positions) target place) (void))
+  target)
 
 (define (parse-parameter entry)
   (match entry
-    [(list (? symbol? name) value) (cons name value)]
+    [(list (? symbol? name) value) (keep-place entry (cons name value))]
     [else (error 'casting "expected (<Parameter> <value>), got ~s" entry)]))
 
 (define (parse-instance t entry)
@@ -102,12 +132,12 @@
     [(list _ name fields ...)
      (unless (and (symbol? name) (regexp-match? #px"^[A-Za-z][A-Za-z0-9_-]*$" (symbol->string name)))
        (error 'casting "the name of a ~a must be a symbol made of letters, digits, '-' or '_' and start with a letter, got ~s" (table-name t) name))
-     (instance (table-name t) name (map parse-field fields))]
+     (keep-place entry (instance (table-name t) name (map parse-field fields)))]
     [else (error 'casting "malformed ~a instance ~s" (table-name t) entry)]))
 
 (define (parse-field entry)
   (match entry
-    [(list (? symbol? name) value) (cons name value)]
+    [(list (? symbol? name) value) (keep-place entry (cons name value))]
     [else (error 'casting "expected (<Field> <value>), got ~s" entry)]))
 
 ;; Reads and parses a configuration file.
@@ -127,22 +157,25 @@
   (define entry (assq (field-name f) (instance-fields i)))
   (if entry (cdr entry) (field-default f)))
 
-;; Returns a list of problems: unknown modules, unknown parameters and
-;; tables, duplicate or missing entries, type errors, dangling references
-;; and rules that span several fields. An empty list means the configuration
-;; is valid.
+;; Returns a list of problems: unknown modules, parameters and tables,
+;; duplicate or missing entries, type errors, dangling references and rules
+;; that span several fields. Every problem points at its place in the file
+;; when the file was read with positions. An empty list means the
+;; configuration is valid.
 (define (problems-of config)
-  (define known (module-names))
-  (append
-   (for/list ([m (in-list (ecu-modules config))]
-              #:unless (member (module-config-name m) known))
-     (problem (module-config-name m) #f
-              (format "module ~a is not configurable" (module-config-name m))))
-   (append-map module-problems (filter (lambda (m) (member (module-config-name m) known))
-                                       (ecu-modules config)))
-   (for/list ([name (in-list known)]
-              #:unless (findf (lambda (m) (eq? (module-config-name m) name)) (ecu-modules config)))
-     (problem name #f (format "module ~a is missing from the configuration" name)))))
+  (parameterize ([current-positions (or (ecu-positions config) (make-hash))])
+    (define known (module-names))
+    (append
+     (for/list ([m (in-list (ecu-modules config))]
+                #:unless (member (module-config-name m) known))
+       (report (module-config-name m) #f m
+               (format "module ~a is not configurable; did you mean ~a?"
+                       (module-config-name m) (suggest (module-config-name m) known))))
+     (append-map module-problems (filter (lambda (m) (member (module-config-name m) known))
+                                         (ecu-modules config)))
+     (for/list ([name (in-list known)]
+                #:unless (findf (lambda (m) (eq? (module-config-name m) name)) (ecu-modules config)))
+       (problem name #f (format "module ~a is missing from the configuration" name) #f)))))
 
 ;; The same problems as strings, one line each.
 (define (validate config)
@@ -152,27 +185,40 @@
 (define (problem->string p)
   (format "~a: ~a" (problem-module p) (problem-message p)))
 
+;; One problem with the place in the file of the datum it is about.
+(define (report module parameter datum message)
+  (problem module parameter message (hash-ref (current-positions) datum #f)))
+
 ;; Problems of one module section.
 (define (module-problems m)
-  (define name (module-config-name m))
-  (define s (schema-of name))
+  (define s (schema-of (module-config-name m)))
   (append (parameter-problems s m) (instance-problems s m)))
 
 (define (parameter-problems s m)
   (define name (module-config-name m))
   (define names (map car (module-config-values m)))
   (append
-   (for/list ([n (in-list names)] #:unless (parameter-of s n))
-     (problem name n (format "unknown parameter ~a" n)))
+   (for/list ([entry (in-list (module-config-values m))]
+              #:unless (parameter-of s (car entry)))
+     (report name (car entry) entry
+             (format "unknown parameter ~a~a"
+                     (car entry)
+                     (hint (car entry) (parameter-names s)))))
    (for/list ([n (in-list (remove-duplicates names))] #:when (> (count (lambda (x) (eq? x n)) names) 1))
-     (problem name n (format "parameter ~a is given more than once" n)))
+     (report name n (assq n (module-config-values m))
+             (format "parameter ~a is given more than once" n)))
    (append-map (lambda (entry)
                  (define p (parameter-of s (car entry)))
                  (if p
                      (for/list ([message (in-list (check-value p (cdr entry)))])
-                       (problem name (car entry) message))
+                       (report name (car entry) entry message))
                      '()))
                (module-config-values m))))
+
+;; "; did you mean X?" for the closest known name, or "".
+(define (hint name known)
+  (define candidate (suggest name known))
+  (if candidate (format "; did you mean ~a?" candidate) ""))
 
 ;; Problems of the table instances: the instance name is reported for
 ;; problems of the instance itself, the field name for problems of a field.
@@ -184,15 +230,16 @@
   (append
    (for/list ([i (in-list insts)]
               #:unless (table-of s (instance-table i)))
-     (problem module (instance-name i)
-              (format "unknown table ~a" (instance-table i))))
+     (report module (instance-name i) i
+             (format "unknown table ~a~a" (instance-table i)
+                     (hint (instance-table i) (map table-name (schema-tables s))))))
    (for/list ([i (in-list insts)]
               #:when (> (count (lambda (o) (and (eq? (instance-table o) (instance-table i))
                                                  (eq? (instance-name o) (instance-name i))))
                                  insts)
                         1))
-     (problem module (instance-name i)
-              (format "the ~a name ~a is given more than once" (instance-table i) (instance-name i))))
+     (report module (instance-name i) i
+             (format "the ~a name ~a is given more than once" (instance-table i) (instance-name i))))
    (append-map (lambda (i)
                  (define t (table-of s (instance-table i)))
                  (if t (fields-problems module t i instance-names) '()))
@@ -200,24 +247,30 @@
    ;; A table without instances would generate an empty C array.
    (for/list ([t (in-list (schema-tables s))]
               #:when (null? (instances-of m (table-name t))))
-     (problem module (table-name t) (format "at least one ~a is required" (table-name t))))))
+     (problem module (table-name t) (format "at least one ~a is required" (table-name t)) #f))))
 
 (define (fields-problems module t i instance-names)
   (define given (map car (instance-fields i)))
-  (define (report field-name message) (problem module field-name message))
+  (define (report-field field-name message)
+    (define entry (assq field-name (instance-fields i)))
+    (report module field-name (or entry i) message))
+  (define (report-instance message)
+    (report module (instance-name i) i message))
   (append
-   (for/list ([n (in-list given)] #:unless (field-of t n))
-     (report n (format "unknown field ~a" n)))
+   (for/list ([entry (in-list (instance-fields i))] #:unless (field-of t (car entry)))
+     (report module (car entry) entry
+             (format "unknown field ~a~a" (car entry)
+                     (hint (car entry) (map field-name (table-fields t))))))
    (for/list ([n (in-list (remove-duplicates given))] #:when (> (count (lambda (x) (eq? x n)) given) 1))
-     (report n (format "field ~a is given more than once" n)))
+     (report-field n (format "field ~a is given more than once" n)))
    (for/list ([f (in-list (table-fields t))]
               #:unless (or (assq (field-name f) (instance-fields i)) (field-default f)))
-     (report (field-name f) (format "field ~a is required" (field-name f))))
+     (report-field (field-name f) (format "field ~a is required" (field-name f))))
    (append-map (lambda (entry)
                  (define f (field-of t (car entry)))
                  (if f
                      (for/list ([message (in-list (check-type (field-type f) (cdr entry)))])
-                       (report (car entry) message))
+                       (report module (car entry) entry message))
                      '()))
                (instance-fields i))
    (append-map (lambda (entry)
@@ -227,11 +280,12 @@
                                         [_ #f])))
                  (if (and target (symbol? (cdr entry))
                           (not (member (cons target (cdr entry)) instance-names)))
-                     (list (report (car entry)
-                                   (format "there is no ~a named ~a" target (cdr entry))))
+                     (list (report module (car entry) entry
+                                   (format "there is no ~a named ~a~a" target (cdr entry)
+                                           (hint (cdr entry)
+                                                 (map cdr (filter (lambda (pair) (eq? (car pair) target)) instance-names))))))
                      '()))
                (instance-fields i))
    (if (table-check t)
-       (map (lambda (message) (report (instance-name i) message))
-            ((table-check t) (instance-fields i) instance-names))
+       (map report-instance ((table-check t) (instance-fields i) instance-names))
        '())))

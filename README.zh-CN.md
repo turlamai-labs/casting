@@ -31,6 +31,16 @@ raco pkg install --link <本目录>
 casting check path=examples/lidar-demo.rkt
 ```
 
+## Agent
+
+`casting-cli --help` 以 JSON 输出整张操作表。每条问题都带出错条目的 `line`、`column`，并给出最接近的合法名字（`did you mean ...?`），agent 不读模式也能把配置改对；`explain` 就是模式本身。同一张表也通过 MCP（stdio）提供：
+
+```bash
+racket casting-mcp.rkt
+```
+
+工作流、输出约定和权限模型写在 `docs/agent.md`。
+
 ## 目录
 
 | 路径 | 内容 |

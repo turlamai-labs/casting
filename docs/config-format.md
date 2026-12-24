@@ -105,7 +105,7 @@ racket casting-cli.rkt explain module=CanTp
 | 操作 | 参数 | 成功时的输出 |
 | --- | --- | --- |
 | `version` | 无 | 版本字符串 |
-| `check` | `path` | 问题列表，每项含 `module`、`parameter`（有参数名时才有）、`message` |
+| `check` | `path` | 问题列表，每项含 `module`、`parameter`（有参数名时才有）、`message`（未知名字时附 `did you mean`）、`line`、`column`（出错条目在文件里的位置，从 1 起） |
 | `generate` | `path`，可选 `out`（默认 `config/generated`） | 写出的文件列表，每项含 `module`、`header`、`source` |
 | `explain` | 可选 `module`、`parameter` | 模块说明：`parameters` 含每个参数的 `name`、`macro`、`type`、`default`、`doc`；`tables` 含每个表的 `name`、`macro`、`doc` 和 `fields`（字段同上，必需字段的 `default` 为空） |
 

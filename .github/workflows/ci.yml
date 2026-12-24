@@ -18,6 +18,8 @@ jobs:
           version: 'stable'
       - name: Install keel (pinned)
         run: raco pkg install --auto --no-docs https://github.com/turlamai/keel.git#09c6f93aead2faaed75cc143ed05ffe243bd0404
+      - name: Install mcp-stdio
+        run: raco pkg install --auto --no-docs mcp-stdio
       - name: Unit tests
         run: raco test casting/ test/
       - name: Command line
@@ -25,3 +27,4 @@ jobs:
           racket casting-cli.rkt version
           racket casting-cli.rkt check path=examples/lidar-demo.rkt
           racket casting-cli.rkt explain module=CanTp > /dev/null
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | racket casting-mcp.rkt 2>/dev/null | grep -q '"name":"check"'
