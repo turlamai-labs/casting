@@ -27,12 +27,12 @@
 (check-equal? (validate (read-config example)) '())
 
 ;; Value checks of every type.
-(check-equal? (check-value (parameter 'P "P" '(boolean) #f) #t) '())
-(check-not-equal? (check-value (parameter 'P "P" '(boolean) #f) 1) '())
-(check-equal? (check-value (parameter 'P "P" '(integer 1 10) 5) 10) '())
-(check-not-equal? (check-value (parameter 'P "P" '(integer 1 10) 5) 11) '())
-(check-equal? (check-value (parameter 'P "P" '(enum ("P_A" A) ("P_B" B)) 'A) 'B) '())
-(check-not-equal? (check-value (parameter 'P "P" '(enum ("P_A" A) ("P_B" B)) 'A) 'C) '())
+(check-equal? (check-value (parameter 'P "P" '(boolean) #f "doc") #t) '())
+(check-not-equal? (check-value (parameter 'P "P" '(boolean) #f "doc") 1) '())
+(check-equal? (check-value (parameter 'P "P" '(integer 1 10) 5 "doc") 10) '())
+(check-not-equal? (check-value (parameter 'P "P" '(integer 1 10) 5 "doc") 11) '())
+(check-equal? (check-value (parameter 'P "P" '(enum ("P_A" A) ("P_B" B)) 'A "doc") 'B) '())
+(check-not-equal? (check-value (parameter 'P "P" '(enum ("P_A" A) ("P_B" B)) 'A "doc") 'C) '())
 
 ;; Configuration problems.
 (check-not-equal? (validate (config-with (list (cons 'DoesNotExist #t)))) '())

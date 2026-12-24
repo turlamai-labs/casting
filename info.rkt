@@ -1,3 +1,6 @@
+; Package information. keel is the family library that provides the
+; operation table, the JSON codec and the command line adapter.
+
 #lang info
 
 (define collection "casting")
@@ -7,5 +10,6 @@
 (define license #f)
 (define raco-commands
   '(("casting" casting/main "generate chassis configuration code" #f)))
-(define deps '("base"))
+(define deps '("base"
+               "keel"))
 (define build-stamps-clean? '("casting"))

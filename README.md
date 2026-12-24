@@ -8,29 +8,41 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 
 ## Usage
 
+The command line is `casting-cli`. Every command prints JSON and exits with 0 on success, 1 when the operation failed and 2 when the command line itself was wrong.
+
 ```bash
-racket casting.rkt version
-racket casting.rkt check examples/lidar-demo.rkt
-racket casting.rkt generate examples/lidar-demo.rkt --out config/generated
+racket casting-cli.rkt version
+racket casting-cli.rkt check path=examples/lidar-demo.rkt
+racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generated
+racket casting-cli.rkt explain module=Can parameter=CanMultiCore
 ```
 
-Or install it as a package to get the `casting` command:
+| Operation | Input | Output | Permission |
+| --- | --- | --- | --- |
+| `version` | — | version string | read |
+| `check` | `path` | list of problems (module, optional parameter, message) | read |
+| `generate` | `path`, optional `out` (default `config/generated`) | list of written files | write |
+| `explain` | optional `module`, optional `parameter` | module documentation with every parameter's macro, type, default and meaning | read |
+
+The same operations are available as a Racket table in `casting/core.rkt` (`call-operation`), so agents and the upcoming desktop GUI call exactly what the command line calls. Install as a package to get the `casting` command:
 
 ```bash
 raco pkg install --link <this directory>
-casting check examples/lidar-demo.rkt
+casting check path=examples/lidar-demo.rkt
 ```
 
 ## Layout
 
 | Path | Content |
 | --- | --- |
-| `casting/schema.rkt` | Parameter schema: names, C macros, types, defaults, ranges |
+| `casting/core.rkt` | Operation table: inputs, outputs, permissions, error codes |
+| `casting/schema.rkt` | Parameter schema: names, C macros, types, defaults, ranges, meaning |
 | `casting/config.rkt` | Reading and validating configuration files |
 | `casting/generate.rkt` | Rendering `<Module>_Cfg.h` and `<Module>_Cfg.c` |
-| `casting/main.rkt` | Command line |
+| `casting/main.rkt` | Command line adapter over `keel/cli` |
+| `casting-cli.rkt` | Executable entry |
 | `examples/` | Synthetic example configuration |
-| `docs/config-format.md` | Configuration file format |
+| `docs/config-format.md` | Configuration file format and command line |
 
 ## Test
 
