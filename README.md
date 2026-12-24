@@ -31,6 +31,16 @@ raco pkg install --link <this directory>
 casting check path=examples/lidar-demo.rkt
 ```
 
+## Agents
+
+`casting-cli --help` prints the whole operation table as JSON. Every problem carries `line` and `column` of the offending entry and names the closest valid name (`did you mean ...?`), so an agent can fix a configuration without reading the schema; `explain` is the schema. The same table is served over MCP (stdio):
+
+```bash
+racket casting-mcp.rkt
+```
+
+The workflow, the output rules and the permission model are written down in `docs/agent.md`.
+
 ## Layout
 
 | Path | Content |
