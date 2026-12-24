@@ -108,13 +108,17 @@ racket casting-cli.rkt explain module=CanTp
 | `check` | `path` | 问题列表，每项含 `module`、`parameter`（有参数名时才有）、`message`（未知名字时附 `did you mean`）、`line`、`column`（出错条目在文件里的位置，从 1 起） |
 | `generate` | `path`，可选 `out`（默认 `config/generated`） | 写出的文件列表，每项含 `module`、`header`、`source` |
 | `explain` | 可选 `module`、`parameter` | 模块说明：`parameters` 含每个参数的 `name`、`macro`、`type`、`default`、`doc`；`tables` 含每个表的 `name`、`macro`、`doc` 和 `fields`（字段同上，必需字段的 `default` 为空） |
+| `set` | `path`、`module`，以及 `parameter` 或 `table` + `instance` + `field` 三者，`value` | 改动结果：`path`、`line`、`column`（改后条目的位置）、`changed`（新值是否与旧值不同）、`problems`（改后整个文件的问题列表） |
+| `diff` | `path`、`other` | 差异列表，每项含 `kind`（`added`、`removed`、`changed`）、`module`、`entry`（参数名或 `表/实例`）、`field`（字段级差异才有）、`before`、`after`（新增或删除的实例没有） |
 
-失败时输出 `{"error":{"code","message","data"}}`，`code` 是下列之一：`config-unreadable`（文件读不到）、`config-invalid`（不是合法的配置结构）、`invalid-config`（校验有问题，仅 `generate`）、`unknown-module`、`unknown-parameter`、`write-failed`。
+失败时输出 `{"error":{"code","message","data"}}`，`code` 是下列之一：`config-unreadable`（文件读不到）、`config-invalid`（不是合法的配置结构）、`invalid-config`（校验有问题，`generate` 与 `diff`）、`unknown-module`、`unknown-parameter`、`unknown-target`（`set`：模块、参数、表、实例或字段不存在，或参数组合不完整）、`invalid-value`（`set`：新值不合法，`data` 指向该条目，文件未改动）、`write-failed`。
 
-`generate` 只在配置没有任何问题时才写文件。
+`generate` 只在配置没有任何问题时才写文件。`set` 只替换目标条目的字符，注释和排版原样保留；文件里没有的参数或字段按缩进补到所属模块段或实例的末尾；`value` 按类型书写：整数可写 `0x..`，布尔接受 `#t`/`true`/`on`/`1` 与 `#f`/`false`/`off`/`0`，字符串可不带引号。
 
 ```bash
 racket casting-cli.rkt explain module=Can parameter=CanMultiCore
+racket casting-cli.rkt set path=examples/lidar-demo.rkt module=CanTp table=channel instance=diag field=stmin value=20
+racket casting-cli.rkt diff path=examples/lidar-demo.rkt other=examples/other.rkt
 racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generated
 ```
 

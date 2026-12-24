@@ -7,4 +7,4 @@
 
 (provide casting-version)
 
-(define casting-version "0.2.0")
+(define casting-version "0.3.0")

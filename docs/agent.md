@@ -27,9 +27,17 @@
 
 ## 权限与信任边界
 
-- `explain`、`check`、`version` 只读；`generate` 写文件，并且只写入调用方通过 `out` 指定的目录（默认 `config/generated`）。MCP 默认开放全部操作；需要限制时在宿主侧按权限过滤，不要改操作表。
+- `explain`、`check`、`version`、`diff` 只读；`generate` 只写入调用方通过 `out` 指定的目录（默认 `config/generated`）；`set` 只改写 `path` 指向的那一个文件，并且只替换目标条目的字符。MCP 默认开放全部操作；需要限制时在宿主侧按权限过滤，不要改操作表。
 - 配置文件按数据读取，不执行其中任何内容；配置里的符号会原样进入生成的 C 文件（例如 CanIf 的帧宏名），所以生成文件仍需通过编译器的检查。
 
 ## 修改配置
 
-当前版本只读配置，不提供“改一处”的操作。agent 修改配置的方式是：读文件、改文本、再 `check`。保留注释和排版由调用方负责。`set`（改一个参数或字段并保留注释）与 `diff`（两份配置的结构化差异）在路线里。
+改一处用 `set`，不要自己改文本再写回。`set` 只替换那一个条目的字符，注释、空行和其它条目的排版原样保留；文件里还没有的参数或字段会按缩进补到所属模块段或实例的末尾。
+
+- 改参数：`set path=<file> module=<M> parameter=<P> value=<v>`
+- 改表的字段：`set path=<file> module=<M> table=<T> instance=<I> field=<F> value=<v>`
+- `value` 一律是字符串，按 `explain` 给出的类型写：整数直接写或写 `0x..`；布尔接受 `#t`/`true`/`on`/`1` 与 `#f`/`false`/`off`/`0`；枚举和标识符写名字本身；字符串可以不带引号。
+- 写回前会重新校验整个文件。目标条目有问题时返回 `invalid-value`，`data` 是指向该条目的问题列表，文件不变；其它条目原本就有的问题列在结果的 `problems` 里，不阻止写入。
+- 返回 `line`/`column` 是改后条目的位置，`changed` 为 `false` 表示新值与旧值相同。
+
+比较两份配置用 `diff path=<a> other=<b>`：按有效值（含默认值）逐项比较参数、实例和字段，输出 `added`（实例只在一方）、`removed`、`changed` 三种差异，每项带 `module`、`entry`（参数名或 `表/实例`）、可选 `field`、`before`、`after`。两份文件都必须是合法配置，否则返回 `invalid-config`。
