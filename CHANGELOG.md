@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0] - 2026-12-24
+
+### Added
+
+- 配置表：Can 的 `controller`、`hth`、`hrh`，CanIf 的 `controller`、`tx-pdu`、`rx-pdu`，PduR 的 `route`，生成 `Can_Cfg`、`CanIf_Cfg`、`PduR_Cfg` 的表数组、计数宏、实例标识宏和根结构（与 chassis 的 `Can_Types.h`、`CanIf_Types.h`、`PduR_Types.h` 一致）。
+- 字段类型 `hex`（范围内的整数，生成大写十六进制 `(0x7E1U)`，用于 CAN 标识符和掩码）和 `index`（不配置，生成实例在表里的位置）。
+- 表级规则：同一张表里两条记录的键相同报告为问题（Can 的硬件对象、CanIf 的发送 PDU 与接收标识、PduR 的路由）。
+- 参数 `CanIfDevErrorDetect`、`CanIfVersionInfoApi`、`PduRDevErrorDetect`。
+- 示例 `examples/lidar-demo.rkt` 补齐 Can、CanIf、PduR 的表，CanTp 的帧改为引用 CanIf 的 PDU 宏。
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

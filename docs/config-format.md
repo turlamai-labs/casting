@@ -18,7 +18,7 @@
 - ECU 名是符号，以字母开头，只含字母、数字、`-`、`_`。
 - 模块名与 chassis 的模块名一致（`Can`、`CanTp`、`Dcm`、`Dem`……），每个可配置模块都必须出现，哪怕没有写任何参数。
 - 参数名与 `casting/schema.rkt` 里的名字一致；没写的参数取默认值。
-- 表名（如 CanTp 的 `channel`、`rx-sdu`、`tx-sdu`）和字段名都是小写单词，不会与参数名混淆。实例名在同一个表内唯一，是其他字段引用它时用的名字。
+- 表名（如 Can 的 `controller`、`hth`、`hrh`，CanIf 的 `tx-pdu`、`rx-pdu`，PduR 的 `route`，CanTp 的 `channel`、`rx-sdu`、`tx-sdu`）和字段名都是小写单词，不会与参数名混淆。实例名在同一个表内唯一，是其他字段引用它时用的名字。
 
 ## 值的类型
 
@@ -30,7 +30,9 @@
 | 字符串 | 非空字符串 | 带引号的 C 字符串 |
 | C 语句 | 字符串，内容原样写入宏 | 原样 |
 | 标识符 | C 标识符或非负整数 | 原样或 `(0U)` |
-| 引用 | 同一模块里某个表实例的名字 | 该实例的宏，如 `CANTP_TX_SDU_DIAG_RESPONSE` |
+| 十六进制 | 范围内的整数，建议写 `#x7E1` | `(0x7E1U)`，字母大写，用于 CAN 标识符和掩码 |
+| 引用 | 同一模块里某个表实例的名字，或该实例生成的宏（跨模块引用） | 该实例的宏，如 `CANTP_TX_SDU_DIAG_RESPONSE` |
+| 序号 | 不写 | 该实例在表里的位置，如 `(0U)` |
 
 注意布尔值是 `#t` / `#f`，不是 `true` / `false`。
 
@@ -49,6 +51,7 @@ racket casting-cli.rkt explain module=CanTp
 - 值的类型不符或超出范围
 - 缺少某个可配置模块、某个必需的字段，或某个表里一个实例都没有
 - 引用了不存在的实例
+- 同一张表里两条记录的键相同，例如 Can 的两个硬件对象用了同一个控制器和句柄，或 PduR 的两条路由源模块和源 PDU 都相同
 - 跨字段的规则，例如 CanTp 的通道只有在只发送（`send-only`）时才可以不写 `flow-control`
 
 ## 示例
@@ -57,9 +60,26 @@ racket casting-cli.rkt explain module=CanTp
 
 ```racket
 (ecu lidar-demo
-  (module Can
+    (module Can
     (CanDevErrorDetect #t)
-    (CanVersionInfoApi #t))
+    (CanVersionInfoApi #t)
+    (controller canc (baudrate 500000) (tx-queue-size 8))
+    (hth diag-response (controller canc) (handle 0) (can-id #x7E8))
+    (hrh diag (controller canc) (handle 0)))
+  (module CanIf
+    (CanIfDevErrorDetect #t)
+    (controller canc)
+    (tx-pdu diag-response (controller canc) (hth CAN_HTH_DIAG_RESPONSE) (can-id #x7E8))
+    (rx-pdu diag-request-physical (controller canc) (hrh CAN_HRH_DIAG) (can-id #x7E1))
+    (rx-pdu diag-request-functional (controller canc) (hrh CAN_HRH_DIAG) (can-id #x7DF)))
+  (module PduR
+    (PduRDevErrorDetect #t)
+    (route request-physical (source canif-rx) (src-pdu CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL)
+      (dest-pdu CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-module cantp))
+    (route answer-frame-confirmed (source canif-tx) (src-pdu CANIF_TX_PDU_DIAG_RESPONSE)
+      (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp))
+    (route answer-request (source dcm-tx) (src-pdu 0)
+      (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp)))
   (module CanTp
     (CanTpDevErrorDetect #t)
     (CanTpPaddingByte #xAA)
@@ -76,15 +96,15 @@ racket casting-cli.rkt explain module=CanTp
       (n-cr 1000))
     (rx-sdu diag-request-physical
       (channel diag)
-      (frame CANIF_RX_DIAG_PHYS_REQUEST)
+      (frame CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL)
       (addressing physical))
     (rx-sdu diag-request-functional
       (channel diag)
-      (frame CANIF_RX_DIAG_FUNC_REQUEST)
+      (frame CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL)
       (addressing functional))
     (tx-sdu diag-response
       (channel diag)
-      (frame CANIF_TX_DIAG_RESPONSE)))
+      (frame CANIF_TX_PDU_DIAG_RESPONSE)))
   (module Dcm
     (DcmDslDiagReqTimeoutMs 50)
     (DcmDslDiagResTimeoutMs 100))
@@ -94,9 +114,9 @@ racket casting-cli.rkt explain module=CanTp
 
 生成的 `CanTp_Cfg.h` 里，每个实例得到一个供上层引用的宏：通道 `diag` 是 `CANTP_CHANNEL_DIAG`，接收 N-SDU `diag-request-physical` 是 `CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL`，以此类推；表的大小是 `CANTP_CHANNEL_COUNT`、`CANTP_RX_SDU_COUNT`、`CANTP_TX_SDU_COUNT`。`CanTp_Cfg.c` 里的数组按配置文件的顺序排列，每个值后面用注释标出它来自哪个字段，所以生成的文件可以对照配置文件直接阅读。
 
-## 后续
+Can、CanIf、PduR 的生成结果遵循同样的规则：实例名变成宏（`CAN_CONTROLLER_CANC`、`CAN_HTH_DIAG_RESPONSE`、`CAN_HRH_DIAG`、`CANIF_TX_PDU_DIAG_RESPONSE`、`CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL`、`PDUR_ROUTE_REQUEST_PHYSICAL`），表的大小是 `<表名大写>_COUNT`，根结构是 `Can_Configuration`、`CanIf_Configuration`、`PduR_Configuration`。跨模块的引用直接写另一模块生成的宏，例如 CanIf 的 `hth` 写 `CAN_HTH_DIAG_RESPONSE`，PduR 的 `src-pdu` 写 `CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL`。
 
-目前只有 CanTp 有表。下一步是 Can 的控制器与通道、Dcm 的服务与连接、Dem 的事件，以及从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
+PduR 的 `source` 取 `canif-rx`、`canif-tx`、`cantp-rx`、`cantp-tx`、`dcm-tx` 之一，表示这条路由从哪个模块的哪一侧收数据；`dest-module` 取 `canif`、`cantp`、`dcm`。目前 CanIf、CanTp 两侧的 PDU 写生成的宏，Dcm 侧还没有配置表，暂用 `0`、`1` 这样的数字，等 Dcm 的表进入配置后换成宏。
 
 ## 命令行
 
@@ -124,4 +144,4 @@ racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generate
 
 ## 后续
 
-当前每个模块只有一层标量参数。下一步需要支持有多个实例的配置（CAN 控制器、通道、帧、信号），以及从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
+下一步是 Dcm 的服务与连接、Dem 的事件、Com 的信号与 IPDU，以及跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
