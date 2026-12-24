@@ -258,14 +258,16 @@
              (format "the ~a name ~a is given more than once" (instance-table i) (instance-name i))))
    (append-map (lambda (i)
                  (define t (table-of s (instance-table i)))
-                 (if t (fields-problems module t i instance-names) '()))
+                 (if t (fields-problems module t i instance-names
+                                 (map instance-fields (filter (lambda (o) (eq? (instance-table o) (table-name t))) insts)))
+                   '()))
                insts)
    ;; A table without instances would generate an empty C array.
    (for/list ([t (in-list (schema-tables s))]
               #:when (null? (instances-of m (table-name t))))
      (problem module (table-name t) (format "at least one ~a is required" (table-name t)) #f))))
 
-(define (fields-problems module t i instance-names)
+(define (fields-problems module t i instance-names siblings)
   (define given (map car (instance-fields i)))
   (define (report-field field-name message)
     (define entry (assq field-name (instance-fields i)))
@@ -303,5 +305,5 @@
                      '()))
                (instance-fields i))
    (if (table-check t)
-       (map report-instance ((table-check t) (instance-fields i) instance-names))
+       (map report-instance ((table-check t) (instance-fields i) instance-names siblings))
        '())))

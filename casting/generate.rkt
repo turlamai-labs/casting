@@ -33,6 +33,7 @@
   (match type
     [(list 'boolean) (if value "STD_ON" "STD_OFF")]
     [(list 'integer lo hi) (format "(~aU)" value)]
+    [(list 'hex lo hi) (format "(0x~aU)" (string-upcase (number->string value 16)))]
     [(list-rest 'enum variants) (enum-macro variants value)]
     [(list 'string) (format "\"~a\"" value)]
     [(list 'expression) value]
@@ -57,10 +58,14 @@
 
 ;; The C expression of one field of one instance. A reference becomes the
 ;; macro of the referenced instance; a reference without a value (a
-;; send-only channel has no flow control N-SDU) is zero.
+;; send-only channel has no flow control N-SDU) is zero; an index is the
+;; position of the instance in its table.
 (define (render-field m s i f)
   (define value (value-of-field i f))
   (match (field-type f)
+    [(list 'index)
+     (define position (index-of (instances-of m (instance-table i)) i))
+     (format "(~aU)" (or position 0))]
     [(list 'reference target)
      (define referenced (and value (instance-named m target value)))
      (cond

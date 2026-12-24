@@ -58,7 +58,7 @@
    (check-false (string-contains? text "#xAA"))
    (check-true (string-contains? text ";; One diagnostic connection"))
    (check-true (hash-ref result "changed"))
-   (check-equal? (hash-ref result "line") 10)
+   (check-equal? (hash-ref result "line") 23)
    (check-equal? (hash-ref result "problems") '())))
 
 ;; ---- set: a missing parameter is added to its module section
@@ -79,7 +79,7 @@
    (define text (file->string path))
    (check-true (string-contains? text "(stmin 20)"))
    (check-false (string-contains? text "(stmin 5)"))
-   (check-equal? (hash-ref result "line") 18)
+   (check-equal? (hash-ref result "line") 31)
    (check-equal? (request "check" "path" path) '())))
 
 ;; ---- set: a rejected value is not written
