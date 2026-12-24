@@ -12,16 +12,19 @@
 
 | 入口 | 技术栈 | 目录 | 状态 |
 | --- | --- | --- | --- |
-| agent 入口（CLI） | Racket + `keel/cli` | `casting-cli.rkt`（可执行名 `casting-cli`） | 可用：`version`、`check`、`generate`、`explain` |
+| agent 入口（CLI） | Racket + `keel/cli` | `casting-cli.rkt`（可执行名 `casting-cli`） | 可用：`version`、`check`、`generate`、`explain`、`set`、`diff` |
 | agent 入口（MCP） | Racket + `mcp-stdio` | `casting-mcp.rkt`（stdio） | 可用：与 CLI 同一张操作表，每个操作一个工具 |
 | 桌面界面 | Glaze | `gui/` | 规划 |
 
-核心用例都在 `casting/core.rkt` 的操作表上（用例名、输入结构、输出 JSON、权限）；CLI、MCP 与 GUI 都只是它的薄适配层，不单独持有逻辑。agent 的使用方式见 `docs/agent.md`：先 `explain` 问结构，再写配置、`check`、`generate`；只按错误码分支。
+核心用例都在 `casting/core.rkt` 的操作表上（用例名、输入结构、输出 JSON、权限）；CLI、MCP 与 GUI 都只是它的薄适配层，不单独持有逻辑。agent 的使用方式见 `docs/agent.md`：先 `explain` 问结构，新配置写文件，已有配置用 `set` 改一处、`diff` 比较两份，再 `check`、`generate`；只按错误码分支。
 
 ## 源码地图
 
-- `casting/core.rkt` — 操作表 `casting-table` 与输出记录（问题、参数说明、生成文件）；错误码也只在这里定义。
+- `casting/core.rkt` — 操作表 `casting-table` 与输出记录（问题、参数说明、生成文件、编辑结果、差异）；错误码也只在这里定义。
+- `casting/config.rkt` — 读配置：解析成数据，并记录每个条目在文件里的位置（行列与字符偏移），供问题定位和 `set` 就地替换。
 - `casting/schema.rkt` — 配置模式：标量参数，以及表（字段、C 结构、数组、标识宏前缀、跨字段规则）和根结构。校验、生成、`explain` 都从这里取。
+- `casting/edit.rkt` — `set` 的文本编辑：按字符偏移替换一个条目，或在模块段/实例末尾按缩进补一个；值按类型转成配置文件的写法。
+- `casting/diff.rkt` — `diff` 的比较：按有效值（含默认）比较参数、实例和字段。
 - `casting/config.rkt` — 配置文件读取（保留每个条目的位置）与校验（参数、表实例、引用），输出 `problem` 列表。
 - `casting/generate.rkt` — 渲染 `<Module>_Cfg.h` / `<Module>_Cfg.c`。
 - `casting/main.rkt` — `keel/cli` 的 `operations-cli` 薄壳，不自写参数解析和 help。
@@ -35,7 +38,7 @@ raco test casting/ test/
 racket casting-cli.rkt check path=examples/lidar-demo.rkt
 ```
 
-新增一个参数或表的字段必须同时补：模式定义（含 `doc`）、一个合法值和一个非法值的测试；新增一个表还要在 `docs/config-format.md` 和示例里出现。新增一个操作必须同时补：`core.rkt` 表项与错误码、`test/core-test.rkt` 的表级测试和命令行测试、`docs/config-format.md` 与两份 README 的操作表。
+新增一个参数或表的字段必须同时补：模式定义（含 `doc`）、一个合法值和一个非法值的测试；新增一个表还要在 `docs/config-format.md` 和示例里出现。新增一个操作必须同时补：`core.rkt` 表项与错误码、`test/core-test.rkt` 的表级测试和命令行测试（改配置的操作在 `test/edit-test.rkt`）、`docs/config-format.md` 与两份 README 的操作表。
 
 ## 家族契约
 

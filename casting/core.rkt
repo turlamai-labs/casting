@@ -10,6 +10,9 @@
 ;   check      path                          validate one configuration
 ;   generate   path [out]                    write <Module>_Cfg.h/.c files
 ;   explain    [module] [parameter]         describe configurable parameters
+;   set        path module parameter|table/instance/field value
+;                                             change one value in place
+;   diff       path other                   structural differences of two files
 ;
 ; Every handler takes a canonical map and returns an app-value or an
 ; app-error with a kebab-case code:
@@ -18,7 +21,9 @@
 ;   invalid-config      the configuration has problems (data: problems)
 ;   unknown-module       explain: no such module
 ;   unknown-parameter   explain: no such parameter
-;   write-failed        a generated file could not be written
+;   unknown-target      set: no such module, parameter, table, instance or field
+;   invalid-value        set: the new value fails validation (data: problems)
+;   write-failed        a file could not be written
 
 #lang racket/base
 
@@ -31,6 +36,8 @@
          keel/schema
          keel/value
          "config.rkt"
+         "diff.rkt"
+         "edit.rkt"
          "generate.rkt"
          "schema.rkt"
          "version.rkt")
@@ -89,9 +96,31 @@
                        (schema-field "header" String)
                        (schema-field "source" String))))
 
+;; One changed entry of a configuration file: where it is after the edit
+;; and the problems of the whole file afterwards.
+(define EditResult
+  (schema-record "EditResult"
+                 (list (schema-field "path" String)
+                       (schema-field "line" Int64)
+                       (schema-field "column" Int64)
+                       (schema-field "changed" Bool)
+                       (schema-field "problems" (list-type (reference-type "ConfigProblem"))))))
+
+;; One difference between two configurations. `field`, `before` and
+;; `after` are absent where they do not apply (an added or removed instance).
+(define ConfigChange
+  (schema-record "ConfigChange"
+                 (list (schema-field "kind" String)
+                       (schema-field "module" String)
+                       (schema-field "entry" String)
+                       (schema-field "field" (optional-type String))
+                       (schema-field "before" (optional-type String))
+                       (schema-field "after" (optional-type String)))))
+
 (define casting-schema
   (make-app-schema "casting" 1
-                   #:records (list ConfigProblem ParameterDoc ModuleDoc FieldDoc TableDoc GeneratedFile)))
+                   #:records (list ConfigProblem ParameterDoc ModuleDoc FieldDoc TableDoc
+                                    GeneratedFile EditResult ConfigChange)))
 
 ;; ------------------------------------------------------------ helpers
 
@@ -109,8 +138,8 @@
   (hash "module" (symbol->string (problem-module p))
         "parameter" (if parameter (symbol->string parameter) app-null)
         "message" (problem-message p)
-        "line" (if place (car place) app-null)
-        "column" (if place (+ 1 (cdr place)) app-null)))
+        "line" (if place (place-line place) app-null)
+        "column" (if place (+ 1 (place-column place)) app-null)))
 
 ;; The configuration document value or an app-error: unreadable, invalid
 ;; or with problems.
@@ -237,8 +266,143 @@
                          (string=? wanted (symbol->string (parameter-name p)))))
           (schema-parameters s)))
 
+;; ------------------------------------------------------------ editing
+
+;; The value of an optional input, #f when absent or null.
+(define (opt input key)
+  (define v (hash-ref input key #f))
+  (if (or (not v) (void? v)) #f v))
+
+(define (symbol-opt input key)
+  (define v (opt input key))
+  (and v (string->symbol v)))
+
+(define set-op
+  (make-operation "set"
+                  (list (schema-parameter "path" String)
+                        (schema-parameter "module" String)
+                        (schema-parameter "parameter" (optional-type String))
+                        (schema-parameter "table" (optional-type String))
+                        (schema-parameter "instance" (optional-type String))
+                        (schema-parameter "field" (optional-type String))
+                        (schema-parameter "value" String))
+                  (reference-type "EditResult")
+                  '("config-unreadable" "config-invalid" "unknown-target" "invalid-value" "write-failed")
+                  #:description "Change one value of a configuration file in place, keeping comments and layout: module + parameter, or module + table + instance + field. The new text is validated before it is written; nothing is written when the value is rejected."
+                  #:permission 'write
+                  #:handler
+                  (lambda (input)
+                    (define path (hash-ref input "path"))
+                    (define module-name (string->symbol (hash-ref input "module")))
+                    (define parameter-name (symbol-opt input "parameter"))
+                    (define table-name (symbol-opt input "table"))
+                    (define instance-name (symbol-opt input "instance"))
+                    (define field-name (symbol-opt input "field"))
+                    (define raw (hash-ref input "value"))
+                    (define config (load-config input))
+                    (define text
+                      (with-handlers ([exn:fail? (lambda (e)
+                                                   (make-app-error "config-unreadable" (exn-message e)))])
+                        (file->string path)))
+                    (cond
+                      [(app-error? config) config]
+                      [(app-error? text) text]
+                      [(not (or (and parameter-name (not table-name))
+                                (and table-name instance-name field-name (not parameter-name))))
+                       (make-app-error "unknown-target"
+                                       "give module + parameter, or module + table + instance + field")]
+                      [else
+                       (apply-edit path config text module-name parameter-name
+                                   table-name instance-name field-name raw)]))))
+
+;; Builds the new text, validates it and writes it back when the edited
+;; entry has no problem.
+(define (apply-edit path config text module-name parameter-name table-name instance-name field-name raw)
+  (define new-text
+    (with-handlers ([exn:fail? (lambda (e)
+                                 (make-app-error "unknown-target" (exn-message e)))])
+      (if parameter-name
+          (set-parameter config text module-name parameter-name raw)
+          (set-field config text module-name table-name instance-name field-name raw))))
+  (cond
+    [(app-error? new-text) new-text]
+    [else
+     (define new-config
+       (with-handlers ([exn:fail? (lambda (e)
+                                   (make-app-error "config-invalid" (exn-message e)))])
+         (parse-text new-text)))
+     (cond
+       [(app-error? new-config) new-config]
+       [else
+        (define found (problems-of new-config))
+        (define target (or field-name parameter-name))
+        (define at-target
+          (filter (lambda (p)
+                    (and (eq? (problem-module p) module-name)
+                         (eq? (problem-parameter p) target)))
+                  found))
+        (cond
+          [(pair? at-target)
+           (make-app-error "invalid-value" "the value is not valid for this entry"
+                           (map problem->value at-target))]
+          [else
+           (with-handlers ([exn:fail? (lambda (e)
+                                        (make-app-error "write-failed" (exn-message e)))])
+             (with-output-to-file path (lambda () (display new-text)) #:exists 'replace))
+           (define entry (target-entry new-config module-name parameter-name
+                                       table-name instance-name field-name))
+           (define place (and entry (place-of new-config entry)))
+           (hash "path" path
+                 "line" (if place (place-line place) 1)
+                 "column" (if place (+ 1 (place-column place)) 1)
+                 "changed" (not (string=? text new-text))
+                 "problems" (map problem->value found))])])]))
+
+;; The edited entry of the new configuration, for its line and column.
+(define (target-entry config module-name parameter-name table-name instance-name field-name)
+  (define m (findf (lambda (m) (eq? (module-config-name m) module-name)) (ecu-modules config)))
+  (and m
+       (if parameter-name
+           (assq parameter-name (module-config-values m))
+           (let ([i (instance-named m table-name instance-name)])
+             (and i (assq field-name (instance-fields i)))))))
+
+(define diff-op
+  (make-operation "diff"
+                  (list (schema-parameter "path" String)
+                        (schema-parameter "other" String))
+                  (list-type (reference-type "ConfigChange"))
+                  '("config-unreadable" "config-invalid" "invalid-config")
+                  #:description "Structural differences between two configuration files: parameters, instances and fields, compared with their defaults applied."
+                  #:handler
+                  (lambda (input)
+                    (define a (checked-config input))
+                    (define b (checked-config (hash "path" (hash-ref input "other"))))
+                    (cond
+                      [(app-error? a) a]
+                      [(app-error? b) b]
+                      [else
+                       (for/list ([c (in-list (diff-configs a b))])
+                         (hash "kind" (symbol->string (change-kind c))
+                               "module" (symbol->string (change-module c))
+                               "entry" (change-entry c)
+                               "field" (opt-string (change-field c))
+                               "before" (value->text (change-before c))
+                               "after" (value->text (change-after c))))]))))
+
+(define (opt-string v)
+  (if v (symbol->string v) app-null))
+
+;; The configuration file spelling of a value; null when there is none.
+(define (value->text v)
+  (cond
+    [(boolean? v) (if v "#t" "#f")]
+    [(or (symbol? v) (string? v)) (format "~a" v)]
+    [(exact-integer? v) (number->string v)]
+    [else app-null]))
+
 ;; ------------------------------------------------------------ table
 
 (define casting-table
-  (make-operation-table (list version-op check-op generate-op explain-op)
+  (make-operation-table (list version-op check-op generate-op explain-op set-op diff-op)
                         casting-schema))
