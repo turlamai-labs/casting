@@ -17,6 +17,6 @@ jobs:
         with:
           version: 'stable'
       - name: Unit tests
-        run: raco test blueprint/ test/
+        run: raco test casting/ test/
       - name: Example configuration
-        run: racket blueprint.rkt check examples/lidar-demo.rkt
+        run: racket casting.rkt check examples/lidar-demo.rkt
