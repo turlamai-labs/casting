@@ -34,6 +34,8 @@
 | 引用 | 同一模块里某个表实例的名字，或该实例生成的宏（跨模块引用） | 该实例的宏，如 `CANTP_TX_SDU_DIAG_RESPONSE` |
 | 序号 | 不写 | 该实例在表里的位置，如 `(0U)` |
 
+Dcm 的 `rx-pdu`、`tx-pdu` 是只给标识符的表：实例只有名字，没有字段，生成 `DCM_RX_SDU_<名字>`、`DCM_TX_SDU_<名字>` 和对应的 `_COUNT` 宏，供 PduR 和应用引用；诊断管理器有自己的 C 配置结构后，这两张表再补字段。
+
 注意布尔值是 `#t` / `#f`，不是 `true` / `false`。
 
 每个参数和字段的类型、范围、默认值和含义都可以用 `explain` 查到：
@@ -78,7 +80,9 @@ racket casting-cli.rkt explain module=CanTp
       (dest-pdu CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-module cantp))
     (route answer-frame-confirmed (source canif-tx) (src-pdu CANIF_TX_PDU_DIAG_RESPONSE)
       (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp))
-    (route answer-request (source dcm-tx) (src-pdu 0)
+    (route request-received-physical (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL)
+      (dest-pdu DCM_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-module dcm))
+    (route answer-request (source dcm-tx) (src-pdu DCM_TX_SDU_DIAG_RESPONSE)
       (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp)))
   (module CanTp
     (CanTpDevErrorDetect #t)
@@ -107,7 +111,10 @@ racket casting-cli.rkt explain module=CanTp
       (frame CANIF_TX_PDU_DIAG_RESPONSE)))
   (module Dcm
     (DcmDslDiagReqTimeoutMs 50)
-    (DcmDslDiagResTimeoutMs 100))
+    (DcmDslDiagResTimeoutMs 100)
+    (rx-pdu diag-request-physical)
+    (rx-pdu diag-request-functional)
+    (tx-pdu diag-response))
   (module Dem
     (DemMaxEventEntries 64)))
 ```
@@ -116,7 +123,7 @@ racket casting-cli.rkt explain module=CanTp
 
 Can、CanIf、PduR 的生成结果遵循同样的规则：实例名变成宏（`CAN_CONTROLLER_CANC`、`CAN_HTH_DIAG_RESPONSE`、`CAN_HRH_DIAG`、`CANIF_TX_PDU_DIAG_RESPONSE`、`CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL`、`PDUR_ROUTE_REQUEST_PHYSICAL`），表的大小是 `<表名大写>_COUNT`，根结构是 `Can_Configuration`、`CanIf_Configuration`、`PduR_Configuration`。跨模块的引用直接写另一模块生成的宏，例如 CanIf 的 `hth` 写 `CAN_HTH_DIAG_RESPONSE`，PduR 的 `src-pdu` 写 `CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL`。
 
-PduR 的 `source` 取 `canif-rx`、`canif-tx`、`cantp-rx`、`cantp-tx`、`dcm-tx` 之一，表示这条路由从哪个模块的哪一侧收数据；`dest-module` 取 `canif`、`cantp`、`dcm`。目前 CanIf、CanTp 两侧的 PDU 写生成的宏，Dcm 侧还没有配置表，暂用 `0`、`1` 这样的数字，等 Dcm 的表进入配置后换成宏。
+PduR 的 `source` 取 `canif-rx`、`canif-tx`、`cantp-rx`、`cantp-tx`、`dcm-tx` 之一，表示这条路由从哪个模块的哪一侧收数据；`dest-module` 取 `canif`、`cantp`、`dcm`。两侧的 PDU 都写目标模块生成的宏：CanIf、CanTp 的 PDU 是 `CANIF_RX_PDU_...`、`CANTP_TX_SDU_...`，Dcm 的是 `DCM_RX_SDU_...`、`DCM_TX_SDU_...`。
 
 ## 命令行
 
@@ -144,4 +151,4 @@ racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generate
 
 ## 后续
 
-下一步是 Dcm 的服务与连接、Dem 的事件、Com 的信号与 IPDU，以及跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
+下一步是 Dcm 的服务与连接（给 `rx-pdu`、`tx-pdu` 补字段）、Dem 的事件、Com 的信号与 IPDU，以及跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
