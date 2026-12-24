@@ -1,4 +1,4 @@
-# Blueprint
+# Casting
 
 私有的 `chassis` 基础软件栈配置工具，Racket 实现。读取一份 ECU 配置文件，按各模块的参数模式校验，然后生成栈编译时使用的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
 
@@ -9,31 +9,31 @@
 ## 用法
 
 ```bash
-racket blueprint.rkt version
-racket blueprint.rkt check examples/lidar-demo.rkt
-racket blueprint.rkt generate examples/lidar-demo.rkt --out config/generated
+racket casting.rkt version
+racket casting.rkt check examples/lidar-demo.rkt
+racket casting.rkt generate examples/lidar-demo.rkt --out config/generated
 ```
 
-也可以安装为包，得到 `blueprint` 命令：
+也可以安装为包，得到 `casting` 命令：
 
 ```bash
 raco pkg install --link <本目录>
-blueprint check examples/lidar-demo.rkt
+casting check examples/lidar-demo.rkt
 ```
 
 ## 目录
 
 | 路径 | 内容 |
 | --- | --- |
-| `blueprint/schema.rkt` | 参数模式：参数名、C 宏名、类型、默认值、范围 |
-| `blueprint/config.rkt` | 配置文件的读取与校验 |
-| `blueprint/generate.rkt` | 生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c` |
-| `blueprint/main.rkt` | 命令行 |
+| `casting/schema.rkt` | 参数模式：参数名、C 宏名、类型、默认值、范围 |
+| `casting/config.rkt` | 配置文件的读取与校验 |
+| `casting/generate.rkt` | 生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c` |
+| `casting/main.rkt` | 命令行 |
 | `examples/` | 合成的示例配置 |
 | `docs/config-format.md` | 配置文件格式 |
 
 ## 测试
 
 ```bash
-raco test blueprint/ test/
+raco test casting/ test/
 ```

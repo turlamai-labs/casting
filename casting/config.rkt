@@ -1,4 +1,4 @@
-; blueprint/config.rkt
+; casting/config.rkt
 ;
 ; Reading and validating an ECU configuration.
 ;
@@ -48,23 +48,23 @@
   (match stx
     [(list 'ecu name sections ...)
      (ecu (check-name name) (map parse-section sections))]
-    [else (error 'blueprint "the configuration must start with (ecu <name> ...)")]))
+    [else (error 'casting "the configuration must start with (ecu <name> ...)")]))
 
 (define (check-name name)
   (unless (and (symbol? name) (regexp-match? #px"^[A-Za-z][A-Za-z0-9_-]*$" (symbol->string name)))
-    (error 'blueprint "the ECU name must be a symbol made of letters, digits, '-' or '_' and start with a letter, got ~s" name))
+    (error 'casting "the ECU name must be a symbol made of letters, digits, '-' or '_' and start with a letter, got ~s" name))
   name)
 
 (define (parse-section section)
   (match section
     [(list 'module name entries ...)
      (module-config name (map parse-entry entries))]
-    [else (error 'blueprint "expected (module <Name> ...), got ~s" section)]))
+    [else (error 'casting "expected (module <Name> ...), got ~s" section)]))
 
 (define (parse-entry entry)
   (match entry
     [(list name value) (cons name value)]
-    [else (error 'blueprint "expected (<Parameter> <value>), got ~s" entry)]))
+    [else (error 'casting "expected (<Parameter> <value>), got ~s" entry)]))
 
 ;; Reads and parses a configuration file.
 (define (read-config path)

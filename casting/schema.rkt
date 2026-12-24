@@ -1,4 +1,4 @@
-; blueprint/schema.rkt
+; casting/schema.rkt
 ;
 ; Parameter schema of the configured modules. A parameter definition fixes
 ; the C macro name, the type, the default value and the range of one
@@ -109,7 +109,7 @@
 ;; Returns the default value of one parameter.
 (define (default-of s name)
   (parameter-default (or (parameter-of s name)
-                         (error 'blueprint "unknown parameter ~a in module ~a" name (schema-module s)))))
+                         (error 'casting "unknown parameter ~a in module ~a" name (schema-module s)))))
 
 ;; Names of all parameters of a schema.
 (define (parameter-names s)
@@ -118,7 +118,7 @@
 ;; Returns the C macro of an enum variant.
 (define (enum-macro p value)
   (variant-macro (or (findf (lambda (v) (eq? (variant-symbol v) value)) (cdr (parameter-type p)))
-                     (error 'blueprint "~a is not a variant of ~a" value (parameter-name p)))))
+                     (error 'casting "~a is not a variant of ~a" value (parameter-name p)))))
 
 ;; Returns a list of problem strings for one value of one parameter.
 (define (check-value p value)
