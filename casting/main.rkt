@@ -1,10 +1,10 @@
-; blueprint/main.rkt
+; casting/main.rkt
 ;
 ; Command line entry point.
 ;
-;   blueprint version
-;   blueprint check <config>
-;   blueprint generate <config> [--out <directory>]
+;   casting version
+;   casting check <config>
+;   casting generate <config> [--out <directory>]
 ;
 ; The exit code is 0 on success, 1 on an invalid configuration and 2 on a
 ; usage error.
@@ -21,9 +21,9 @@
 (provide main)
 
 (define usage
-  "usage: blueprint version
-       blueprint check <config>
-       blueprint generate <config> [--out <directory>]")
+  "usage: casting version
+       casting check <config>
+       casting generate <config> [--out <directory>]")
 
 ;; Prints every problem and returns the exit code.
 (define (report problems)
@@ -61,14 +61,14 @@
     [(list path "--out" out) (values path out)]
     [(list "-o" out path) (values path out)]
     [(list path "-o" out) (values path out)]
-    [_ (error 'blueprint usage)]))
+    [_ (error 'casting usage)]))
 
 ;; Entry point. `argv` defaults to the command line of the process.
 (define (main . argv)
   (define args (if (null? argv) (vector->list (current-command-line-arguments)) argv))
   (with-handlers ([exn:fail? (lambda (e) (eprintf "~a\n" (exn-message e)) 2)])
     (match args
-      [(list "version") (printf "blueprint ~a\n" blueprint-version) 0]
+      [(list "version") (printf "casting ~a\n" casting-version) 0]
       [(list "check" path) (check-command path)]
       [(list "generate" rest ...) (generate-entry rest)]
       [else (eprintf "~a\n" usage) 2])))

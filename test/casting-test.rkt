@@ -4,14 +4,14 @@
          racket/string
          racket/file
          racket/runtime-path
-         "../blueprint/config.rkt"
-         "../blueprint/generate.rkt"
-         "../blueprint/schema.rkt")
+         "../casting/config.rkt"
+         "../casting/generate.rkt"
+         "../casting/schema.rkt")
 
 (define-runtime-path example "../examples/lidar-demo.rkt")
 
 (define (with-temp-directory thunk)
-  (define dir (make-temporary-file "blueprint~a" 'directory))
+  (define dir (make-temporary-file "casting~a" 'directory))
   (dynamic-wind void
                 (lambda () (parameterize ([current-directory dir]) (thunk)))
                 (lambda () (delete-directory/files dir))))
