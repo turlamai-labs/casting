@@ -25,7 +25,7 @@
                   (module CanIf (controller c) (tx-pdu t (controller c) (hth 0) (can-id #x7E8)) (rx-pdu r (controller c) (hrh 0) (can-id #x7E1)))
                   (module PduR (route x (source canif-rx) (src-pdu 0) (dest-pdu 0) (dest-module cantp)))
                   (module CanTp ,@entries)
-                  (module Dcm)
+                  (module Dcm (rx-pdu request) (tx-pdu response))
                   (module Dem))))
     #:exists 'replace)
   (define config (read-config path))

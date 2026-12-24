@@ -36,15 +36,15 @@
       (n-cr 1000))
     (rx-sdu diag-request-physical
       (channel diag)
-      (frame CANIF_RX_DIAG_PHYS_REQUEST)
+      (frame CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL)
       (addressing physical))
     (rx-sdu diag-request-functional
       (channel diag)
-      (frame CANIF_RX_DIAG_FUNC_REQUEST)
+      (frame CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL)
       (addressing functional))
     (tx-sdu diag-response
       (channel diag)
-      (frame CANIF_TX_DIAG_RESPONSE)))
+      (frame CANIF_TX_PDU_DIAG_RESPONSE)))
   ;; Requests travel from the frames to the transport layer and on to the
   ;; diagnostic manager; the answer goes the other way. The confirmation of
   ;; the answer frame closes the chain.
@@ -53,13 +53,16 @@
     (route request-physical (source canif-rx) (src-pdu CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL) (dest-pdu CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-module cantp))
     (route request-functional (source canif-rx) (src-pdu CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL) (dest-pdu CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL) (dest-module cantp))
     (route answer-frame-confirmed (source canif-tx) (src-pdu CANIF_TX_PDU_DIAG_RESPONSE) (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp))
-    (route request-received-physical (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-pdu 0) (dest-module dcm))
-    (route request-received-functional (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL) (dest-pdu 1) (dest-module dcm))
-    (route answer-sent (source cantp-tx) (src-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-pdu 0) (dest-module dcm))
-    (route answer-request (source dcm-tx) (src-pdu 0) (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp)))
-
-(module Dcm
+    (route request-received-physical (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-pdu DCM_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-module dcm))
+    (route request-received-functional (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL) (dest-pdu DCM_RX_SDU_DIAG_REQUEST_FUNCTIONAL) (dest-module dcm))
+    (route answer-sent (source cantp-tx) (src-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-module dcm))
+    (route answer-request (source dcm-tx) (src-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp)))
+  (module Dcm
     (DcmDslDiagReqTimeoutMs 50)
-    (DcmDslDiagResTimeoutMs 100))
+    (DcmDslDiagResTimeoutMs 100)
+    ;; Requests the diagnostic manager receives and the answer it sends.
+    (rx-pdu diag-request-physical)
+    (rx-pdu diag-request-functional)
+    (tx-pdu diag-response))
   (module Dem
     (DemMaxEventEntries 64)))

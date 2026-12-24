@@ -71,8 +71,11 @@
 (struct field (name c type default doc) #:transparent)
 
 ;; name: the word that starts an instance in a configuration file
-;; c-type: the C struct type of one instance
-;; c-array: the C array holding the instances
+;; c-type: the C struct type of one instance, or #f when the module has
+;;         no C table for the instances yet
+;; c-array: the C array holding the instances, or #f together with c-type
+;;          (an identifier-only table: the configuration fixes the names and
+;;          the identifiers, the module reads them through its macros)
 ;; id-prefix: macro prefix of the identifier of one instance (CANTP_CHANNEL)
 ;; count-macro: macro with the number of instances (CANTP_CHANNEL_COUNT)
 ;; check: optional (fields instance-names -> list of messages) for rules
@@ -217,7 +220,9 @@
             (reference-field 'controller "CanControllerRef" 'controller #f
                              "Controller the receive object belongs to.")
             (identifier-field 'handle "CanHandle" #f
-                              "Hardware receive handle (HRH) of the object, as the chip port numbers it."))
+                              "Hardware receive handle (HRH) of the object, as the chip port numbers it.")
+            (hex-field 'can-id "CanId" 0 0 #x1FFFFFFF
+                       "Identifier the object accepts; 0 accepts every identifier the controller receives."))
            (duplicate-key-problems '(controller handle) handle-problems)
            "Hardware receive object of a controller."))
    #:root
@@ -328,7 +333,9 @@
    (root "PduR_ConfigType" "PduR_Configuration"
          (list (root-field "PduRRouteCount" '(count route))
                (root-field "PduRRoutes" '(table route))))
-   #:includes (list "PduR_Types.h")))
+   ;; The identifiers of the other modules are written as they are
+   ;; generated, so the router configuration includes their headers.
+   #:includes (list "PduR_Types.h" "CanIf_Cfg.h" "CanTp_Cfg.h" "Dcm_Cfg.h")))
 
 ;; Module CanTp: transport layer (ISO 15765-2). One channel carries the
 ;; N-SDUs that point to it; the receive and transmit lists are ordered as
@@ -396,6 +403,8 @@
     (table 'rx-sdu "CanTp_RxNPduType" "CanTp_RxSdus"
            "CANTP_RX_SDU" "CANTP_RX_SDU_COUNT"
            (list
+            (index-field 'id "CanTpRxSduId"
+                       "Identifier towards PduR: the position in this list.")
             (reference-field 'channel "CanTpChannel" 'channel #f
                              "Channel that processes this N-SDU.")
             (identifier-field 'frame "CanIfRxPduId" #f
@@ -413,6 +422,8 @@
     (table 'tx-sdu "CanTp_TxNPduType" "CanTp_TxSdus"
            "CANTP_TX_SDU" "CANTP_TX_SDU_COUNT"
            (list
+            (index-field 'id "CanTpTxSduId"
+                       "Identifier towards PduR: the position in this list.")
             (reference-field 'channel "CanTpChannel" 'channel #f
                              "Channel that processes this N-SDU.")
             (identifier-field 'frame "CanIfTxPduId" #f
@@ -437,7 +448,7 @@
                (root-field "CanTpChannels" '(table channel))
                (root-field "CanTpRxSdus" '(table rx-sdu))
                (root-field "CanTpTxSdus" '(table tx-sdu))))
-   #:includes (list "CanTp_Types.h")))
+   #:includes (list "CanTp_Types.h" "CanIf_Cfg.h")))
 
 ;; Module Dcm: diagnostic communication manager.
 (define dcm-schema
@@ -451,7 +462,15 @@
     (integer-parameter 'DcmDslDiagResTimeoutMs "DCM_DSL_DIAG_RES_TIMEOUT_MS" 50 1 65535
                        "Time an application needs to provide the response of an executed service, in milliseconds.")
     (boolean-parameter 'DcmVersionInfoApi "DCM_VERSION_INFO_API" #f
-                       "Provide Dcm_GetVersionInfo."))))
+                       "Provide Dcm_GetVersionInfo."))
+   #:tables
+   (list
+    ;; Identifier-only tables until the diagnostic manager has its C
+    ;; configuration: PduR and the application refer to the PDUs by name.
+    (table 'rx-pdu #f #f "DCM_RX_SDU" "DCM_RX_SDU_COUNT" '() #f
+           "PDU the diagnostic manager receives, for example a diagnostic request.")
+    (table 'tx-pdu #f #f "DCM_TX_SDU" "DCM_TX_SDU_COUNT" '() #f
+           "PDU the diagnostic manager sends, for example a diagnostic answer."))))
 
 ;; Module Dem: diagnostic event manager.
 (define dem-schema
