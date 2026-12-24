@@ -20,7 +20,13 @@
   (define path (build-path dir "config.rkt"))
   (with-output-to-file path
     (lambda ()
-      (write `(ecu test (module Can) (module CanTp ,@entries) (module Dcm) (module Dem))))
+      (write `(ecu test
+                  (module Can (controller c) (hth h (controller c) (handle 0) (can-id #x7E8)) (hrh r (controller c) (handle 0)))
+                  (module CanIf (controller c) (tx-pdu t (controller c) (hth 0) (can-id #x7E8)) (rx-pdu r (controller c) (hrh 0) (can-id #x7E1)))
+                  (module PduR (route x (source canif-rx) (src-pdu 0) (dest-pdu 0) (dest-module cantp)))
+                  (module CanTp ,@entries)
+                  (module Dcm)
+                  (module Dem))))
     #:exists 'replace)
   (define config (read-config path))
   (delete-directory/files dir)
