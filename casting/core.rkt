@@ -30,6 +30,7 @@
 (require racket/format
          racket/list
          racket/match
+         racket/string
          racket/file
          keel/error
          keel/operation
@@ -143,12 +144,20 @@
 
 ;; The configuration document value or an app-error: unreadable, invalid
 ;; or with problems.
+;; The modules an operation is limited to, from the \"modules\" input
+;; (a comma-separated list), or #f for every module.
+(define (selected-modules input)
+  (define text (hash-ref input "modules" #f))
+  (and text (filter (lambda (s) (> (string-length s) 0))
+                    (map string->symbol (string-split text ",")))))
+
 (define (checked-config input)
   (define config (load-config input))
   (cond
     [(app-error? config) config]
     [else
-     (define found (problems-of config))
+     (define found (parameterize ([current-modules (selected-modules input)])
+                     (problems-of config)))
      (if (null? found)
          config
          (make-app-error "invalid-config" "the configuration has problems"
@@ -163,24 +172,27 @@
 
 (define check-op
   (make-operation "check"
-                  (list (schema-parameter "path" String))
+                  (list (schema-parameter "path" String)
+                        (schema-parameter "modules" (optional-type String)))
                   (list-type (reference-type "ConfigProblem"))
                   '("config-unreadable" "config-invalid")
-                  #:description "Validate one ECU configuration file. Returns the problems; an empty list means the configuration is valid."
+                  #:description "Validate one ECU configuration file. Returns the problems; an empty list means the configuration is valid. \"modules\" limits the check to a comma-separated list of modules."
                   #:handler
                   (lambda (input)
                     (define config (load-config input))
                     (if (app-error? config)
                         config
-                        (map problem->value (problems-of config))))))
+                        (parameterize ([current-modules (selected-modules input)])
+                          (map problem->value (problems-of config)))))))
 
 (define generate-op
   (make-operation "generate"
                   (list (schema-parameter "path" String)
-                        (schema-parameter "out" (optional-type String)))
+                        (schema-parameter "out" (optional-type String))
+                        (schema-parameter "modules" (optional-type String)))
                   (list-type (reference-type "GeneratedFile"))
                   '("config-unreadable" "config-invalid" "invalid-config" "write-failed")
-                  #:description "Write <Module>_Cfg.h and <Module>_Cfg.c of a valid configuration into the output directory (default config/generated)."
+                  #:description "Write <Module>_Cfg.h and <Module>_Cfg.c of a valid configuration into the output directory (default config/generated). \"modules\" limits the check and the generation to a comma-separated list of modules."
                   #:permission 'write
                   #:handler
                   (lambda (input)
@@ -192,7 +204,9 @@
                        (with-handlers ([exn:fail? (lambda (e)
                                                     (make-app-error "write-failed" (exn-message e)))])
                          (make-directory* out)
-                         (for/list ([m (in-list (ecu-modules config))])
+                         (define wanted (selected-modules input))
+                         (for/list ([m (in-list (ecu-modules config))]
+                                    #:when (or (not wanted) (member (module-config-name m) wanted)))
                            (define written (generate-module m out))
                            (hash "module" (symbol->string (module-config-name m))
                                  "header" (path->string (first written))
