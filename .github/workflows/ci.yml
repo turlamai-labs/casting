@@ -47,5 +47,9 @@ jobs:
       - uses: Bogdanp/setup-racket@v1.16
         with:
           version: 'stable'
+      - name: Install keel (pinned)
+        run: raco pkg install --auto --no-docs https://github.com/turlamai/keel.git#09c6f93aead2faaed75cc143ed05ffe243bd0404
+      - name: Install mcp-stdio
+        run: raco pkg install --auto --no-docs mcp-stdio
       - name: Regenerate the chassis configuration, build and test
         run: racket chassis/tools/joint-build.rkt casting=${{ github.workspace }}
