@@ -44,7 +44,8 @@
          "version.rkt")
 
 (provide casting-schema
-         casting-table)
+         casting-table
+         selected-modules)
 
 ;; ------------------------------------------------------------ schema
 
