@@ -20,6 +20,8 @@
 ;   (identifier)                          C identifier or non-negative integer
 ;   (reference <table>)                   name of an instance of that table
 ;   (index)                               not configured: the position of the instance in its table
+;   (mask session|security)               list of session or security level names, or all
+;   (buffer <field>)                      a byte array of the size of that field of the same instance
 ;
 ; A field with a default may be omitted in a configuration file; a field
 ; whose default is #f is required; a field whose default is (void) may be
@@ -45,6 +47,7 @@
          module-names
          schema-of
          table-of
+         table-may-be-empty?
          field-of
          check-type
          check-value
@@ -85,6 +88,12 @@
 ;; doc: one sentence explaining the table
 (struct table (name c-type c-array id-prefix count-macro fields check doc)
   #:transparent)
+
+;; Tables a configuration may leave empty: the generator writes no array
+;; for them and a null pointer into the root structure. Every other table
+;; needs at least one instance.
+(define (table-may-be-empty? t)
+  (member (table-name t) '(security did)))
 
 ;; One member of the root structure: the C member name and where its value
 ;; comes from: (scalar <Parameter>), (count <table>) or (table <table>).
@@ -137,6 +146,16 @@
 
 (define (hex-field name c default lo hi doc)
   (field name c `(hex ,lo ,hi) default doc))
+
+;; A mask of the diagnostic sessions (default, programming, extended, all)
+;; or of the security levels (locked, level-<n>, all); the value is a list.
+(define (mask-field name c kind default doc)
+  (field name c (list 'mask kind) default doc))
+
+;; A byte array the generator places in front of the table; its size is the
+;; integer field of the same instance named in the type.
+(define (buffer-field name c size-field doc)
+  (field name c (list 'buffer size-field) (void) doc))
 
 (define (index-field name c doc)
   (field name c '(index) (void) doc))
@@ -450,27 +469,123 @@
                (root-field "CanTpTxSdus" '(table tx-sdu))))
    #:includes (list "CanTp_Types.h" "CanIf_Cfg.h")))
 
-;; Module Dcm: diagnostic communication manager.
+;; Module Dcm: diagnostic communication manager. The protocol rows tie the
+;; receive and transmit PDUs to buffers; sessions, security levels, data
+;; identifiers and services are the tables of the service layer. Handlers
+;; and callbacks are C function names the project provides (the handlers of
+;; the stack are declared in Dcm_Services.h, the callbacks in Dcm_Cbk.h).
 (define dcm-schema
   (make-schema
    'Dcm
    (list
     (boolean-parameter 'DcmDevErrorDetect "DCM_DEV_ERROR_DETECT" #t
                        "Report development errors of the diagnostic stack.")
-    (integer-parameter 'DcmDslDiagReqTimeoutMs "DCM_DSL_DIAG_REQ_TIMEOUT_MS" 50 1 65535
-                       "Time the tester has to keep sending a multi-frame request, in milliseconds.")
-    (integer-parameter 'DcmDslDiagResTimeoutMs "DCM_DSL_DIAG_RES_TIMEOUT_MS" 50 1 65535
-                       "Time an application needs to provide the response of an executed service, in milliseconds.")
+    (integer-parameter 'DcmMainFunctionPeriodMs "DCM_MAIN_FUNCTION_PERIOD_MS" 10 1 1000
+                       "Period of Dcm_MainFunction in milliseconds.")
+    (integer-parameter 'DcmS3ServerMs "DCM_S3_SERVER_MS" 5000 100 65535
+                       "Time without a request before the default session returns, in milliseconds.")
+    (integer-parameter 'DcmSecurityAttemptsMax "DCM_SECURITY_ATTEMPTS_MAX" 3 1 255
+                       "Wrong keys before a security level is locked.")
+    (integer-parameter 'DcmTxBufferSize "DCM_TX_BUFFER_SIZE" 32 3 4095
+                       "Capacity of the buffer for one response in bytes.")
     (boolean-parameter 'DcmVersionInfoApi "DCM_VERSION_INFO_API" #f
                        "Provide Dcm_GetVersionInfo."))
    #:tables
    (list
-    ;; Identifier-only tables until the diagnostic manager has its C
-    ;; configuration: PduR and the application refer to the PDUs by name.
     (table 'rx-pdu #f #f "DCM_RX_SDU" "DCM_RX_SDU_COUNT" '() #f
-           "PDU the diagnostic manager receives, for example a diagnostic request.")
+           "PDU the diagnostic manager receives, named by a protocol row.")
     (table 'tx-pdu #f #f "DCM_TX_SDU" "DCM_TX_SDU_COUNT" '() #f
-           "PDU the diagnostic manager sends, for example a diagnostic answer."))))
+           "PDU the diagnostic manager sends, named by a protocol row.")
+    (table 'protocol-row "Dcm_ProtocolRowType" "DcmProtocolRows"
+           "DCM_PROTOCOL_ROW" "DCM_PROTOCOL_ROW_COUNT"
+           (list
+            (reference-field 'rx-pdu "DcmRxPduId" 'rx-pdu #f
+                             "PDU the requests of this row arrive on.")
+            (reference-field 'tx-pdu "DcmTxPduId" 'tx-pdu #f
+                             "PDU the answers of this row leave on.")
+            (boolean-field 'functional "DcmFunctional" #f
+                           "Requests are functionally addressed: only services that answer them do.")
+            (integer-field 'rx-buffer-size "DcmRxBufferSize" 8 1 255
+                           "Capacity of the buffer for one request in bytes.")
+            (buffer-field 'rx-buffer "DcmRxBuffer" 'rx-buffer-size
+                          "Buffer for one request."))
+           #f
+           "One connection to the tester: a receive PDU, a transmit PDU and a request buffer.")
+    (table 'session "Dcm_SessionRowType" "DcmSessions"
+           "DCM_SESSION_ROW" "DCM_SESSION_ROW_COUNT"
+           (list
+            (hex-field 'id "DcmSessionId" #f 1 255
+                       "Session identifier of ISO 14229: 1 default, 2 programming, 3 extended.")
+            (integer-field 'p2 "DcmP2ServerMaxMs" 50 1 65535
+                           "P2 server maximum: time for the first answer, in milliseconds.")
+            (integer-field 'p2-star "DcmP2StarServerMaxMs" 5000 1 65535
+                           "P2* server maximum: time between answer pending answers, in milliseconds."))
+           (duplicate-key-problems '(id)
+                        (lambda (key) (format "session identifier ~a is given more than once" (car key))))
+           "Diagnostic session with its server times.")
+    (table 'security "Dcm_SecurityRowType" "DcmSecurityLevels"
+           "DCM_SECURITY_LEVEL" "DCM_SECURITY_LEVEL_COUNT"
+           (list
+            (hex-field 'level "DcmLevel" #f 1 7
+                       "Security level; 0 is locked and needs no row.")
+            (integer-field 'seed-length "DcmSeedLength" 4 1 16
+                           "Length of the seed in bytes.")
+            (identifier-field 'get-seed "DcmGetSeed" #f
+                              "C function that produces the seed.")
+            (identifier-field 'compare-key "DcmCompareKey" #f
+                              "C function that compares the key."))
+           (duplicate-key-problems '(level)
+                        (lambda (key) (format "security level ~a is given more than once" (car key))))
+           "Security level with the functions that produce and check its secret.")
+    (table 'did "Dcm_DidRowType" "DcmDids"
+           "DCM_DID" "DCM_DID_COUNT"
+           (list
+            (hex-field 'number "DcmDid" #f 0 65535
+                       "Data identifier.")
+            (mask-field 'sessions "DcmSessionMask" 'session '(all)
+                        "Sessions the identifier is readable in.")
+            (mask-field 'security "DcmSecurityMask" 'security '(locked)
+                        "Security levels the identifier is readable at.")
+            (identifier-field 'read "DcmRead" #f
+                              "C function that reads the data."))
+           (duplicate-key-problems '(number)
+                        (lambda (key) (format "data identifier ~a is given more than once" (car key))))
+           "Data identifier read by service 0x22.")
+    (table 'service "Dcm_ServiceRowType" "DcmServices"
+           "DCM_SERVICE" "DCM_SERVICE_COUNT"
+           (list
+            (hex-field 'sid "DcmServiceId" #f 0 255
+                       "Service identifier of ISO 14229.")
+            (mask-field 'sessions "DcmSessionMask" 'session '(all)
+                        "Sessions the service is enabled in.")
+            (mask-field 'security "DcmSecurityMask" 'security '(all)
+                        "Security levels the service are enabled at.")
+            (integer-field 'min-length "DcmMinRequestLength" 1 1 255
+                           "Shortest request the service accepts, including the identifier.")
+            (boolean-field 'suppression "DcmSubFunctionSuppression" #f
+                           "Bit 7 of the sub-function may suppress a positive response.")
+            (identifier-field 'handler "DcmHandler" #f
+                              "C function that handles the request."))
+           (duplicate-key-problems '(sid)
+                        (lambda (key) (format "service identifier ~a is given more than once" (car key))))
+           "Diagnostic service enabled by the configuration."))
+   #:root
+   (root "Dcm_ConfigType" "Dcm_Configuration"
+         (list (root-field "DcmProtocolRowCount" '(count protocol-row))
+               (root-field "DcmSessionRowCount" '(count session))
+               (root-field "DcmSecurityRowCount" '(count security))
+               (root-field "DcmDidRowCount" '(count did))
+               (root-field "DcmServiceRowCount" '(count service))
+               (root-field "DcmSecurityAttemptsMax" '(scalar DcmSecurityAttemptsMax))
+               (root-field "DcmS3ServerMs" '(scalar DcmS3ServerMs))
+               (root-field "DcmTxBuffer" '(buffer DcmTxBufferSize))
+               (root-field "DcmTxBufferSize" '(scalar DcmTxBufferSize))
+               (root-field "DcmProtocolRows" '(table protocol-row))
+               (root-field "DcmSessionRows" '(table session))
+               (root-field "DcmSecurityRows" '(table security))
+               (root-field "DcmDidRows" '(table did))
+               (root-field "DcmServiceRows" '(table service))))
+   #:includes (list "Dcm_Types.h" "Dcm_Services.h" "Dcm_Cbk.h")))
 
 ;; Module Dem: diagnostic event manager.
 (define dem-schema
@@ -580,11 +695,22 @@
     [(list 'expression) "C statements"]
     [(list 'identifier) "C identifier or non-negative integer"]
     [(list 'index) "position in the table; not configured"]
+    [(list 'mask 'session) "sessions: default, programming, extended or all, several allowed"]
+    [(list 'mask 'security) "security levels: locked, level-<n> or all, several allowed"]
+    [(list 'buffer f) (format "byte array of the size of ~a; not configured" f)]
     [(list 'reference t) (format "name of a ~a" t)]
     [other (format "~s" other)]))
 
 (define (parameter-type->string p)
   (type->string (parameter-type p)))
+
+;; Whether a mask element names a session or a security level (locked,
+;; all or level-<n> with n from 1 to 7).
+(define (mask-name-ok? kind v names)
+  (and (symbol? v)
+       (or (member v names)
+           (and (eq? kind 'security)
+                (regexp-match? #px"^level-[1-7]$" (symbol->string v))))))
 
 ;; Returns a list of problem messages for one value of one type. The
 ;; message names no field; the caller adds the module and the location.
@@ -612,6 +738,14 @@
          (list (format "expected an integer in [~a, ~a], got ~s" lo hi value)))]
     [(list 'index)
      (if (void? value) '() (list "the index is not configured; it is the position in the table"))]
+    [(list 'mask kind)
+     (define names (if (eq? kind 'session) '(default programming extended all) '(locked all)))
+     (if (and (list? value) (not (null? value)) (andmap (lambda (v) (mask-name-ok? kind v names)) value))
+         '()
+         (list (format "expected a list of ~a~a, got ~s" (string-join (map symbol->string names) ", ")
+                       (if (eq? kind 'security) " or level-<n>" "") value)))]
+    [(list 'buffer f)
+     (if (void? value) '() (list "the buffer is not configured; the generator places it"))]
     [(list 'identifier)
      (if (or (c-identifier? value) (and (exact-nonnegative-integer? value)))
          '()

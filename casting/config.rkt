@@ -264,7 +264,7 @@
                insts)
    ;; A table without instances would generate an empty C array.
    (for/list ([t (in-list (schema-tables s))]
-              #:when (null? (instances-of m (table-name t))))
+              #:when (and (not (table-may-be-empty? t)) (null? (instances-of m (table-name t)))))
      (problem module (table-name t) (format "at least one ~a is required" (table-name t)) #f))))
 
 (define (fields-problems module t i instance-names siblings)
@@ -281,8 +281,12 @@
                      (hint (car entry) (map field-name (table-fields t))))))
    (for/list ([n (in-list (remove-duplicates given))] #:when (> (count (lambda (x) (eq? x n)) given) 1))
      (report-field n (format "field ~a is given more than once" n)))
+   ;; A boolean field without a value is off; every other field without a
+   ;; default is required.
    (for/list ([f (in-list (table-fields t))]
-              #:unless (or (assq (field-name f) (instance-fields i)) (field-default f)))
+              #:unless (or (assq (field-name f) (instance-fields i))
+                           (field-default f)
+                           (equal? (field-type f) '(boolean))))
      (report-field (field-name f) (format "field ~a is required" (field-name f))))
    (append-map (lambda (entry)
                  (define f (field-of t (car entry)))

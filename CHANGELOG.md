@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0] - 2026-12-25
+
+### Added
+
+- Dcm 的完整配置：`protocol-row`、`session`、`security`、`did`、`service` 五张表和 `DcmMainFunctionPeriodMs`、`DcmS3ServerMs`、`DcmSecurityAttemptsMax`、`DcmTxBufferSize` 参数，生成含 `Dcm_Configuration` 的 `Dcm_Cfg.c`；接收与发送缓冲区数组由工具生成。
+- 字段新类型：掩码（会话或安全等级的列表，生成位宏的按位或）和缓冲区（按同一实例的长度字段生成的字节数组）。
+- 表字段里的布尔值省略时为关闭；`security` 与 `did` 表允许为空（不生成数组，根结构里写空指针）。
+- 去掉 `DcmDslDiagReqTimeoutMs`、`DcmDslDiagResTimeoutMs`：请求超时由 CanTp 的定时器负责，应答超时由会话表的 P2* 负责。
+
 ## [0.5.0] - 2026-12-24
 
 ### Added

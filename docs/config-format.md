@@ -34,7 +34,7 @@
 | 引用 | 同一模块里某个表实例的名字，或该实例生成的宏（跨模块引用） | 该实例的宏，如 `CANTP_TX_SDU_DIAG_RESPONSE` |
 | 序号 | 不写 | 该实例在表里的位置，如 `(0U)` |
 
-Dcm 的 `rx-pdu`、`tx-pdu` 是只给标识符的表：实例只有名字，没有字段，生成 `DCM_RX_SDU_<名字>`、`DCM_TX_SDU_<名字>` 和对应的 `_COUNT` 宏，供 PduR 和应用引用；诊断管理器有自己的 C 配置结构后，这两张表再补字段。
+Dcm 的 `rx-pdu`、`tx-pdu` 是只给标识符的表：实例只有名字，没有字段，生成 `DCM_RX_SDU_<名字>`、`DCM_TX_SDU_<名字>` 和对应的 `_COUNT` 宏，供 PduR 和应用引用。诊断管理器自己的配置是 `protocol-row`（接收 PDU、发送 PDU、是否功能寻址、接收缓冲区长度）、`session`（ISO 14229 会话号、P2、P2*）、`security`（等级、种子长度、取种子与比密钥的 C 函数）、`did`（编号、可读的会话与安全等级、读数据的 C 函数）和 `service`（服务号、允许的会话与安全等级、最短请求长度、子功能抑制位、处理函数）；生成 `Dcm_Configuration`，缓冲区数组由工具放在协议行表和根结构之前。会话掩码写 `default`、`programming`、`extended`、`all` 的列表，安全掩码写 `locked`、`level-<n>`、`all` 的列表，生成 `DCM_SESSION_BIT`、`DCM_SECURITY_BIT` 的按位或。`security` 和 `did` 可以为空，其余四张表至少要有一个实例。
 
 注意布尔值是 `#t` / `#f`，不是 `true` / `false`。
 
@@ -110,11 +110,21 @@ racket casting-cli.rkt explain module=CanTp
       (channel diag)
       (frame CANIF_TX_PDU_DIAG_RESPONSE)))
   (module Dcm
-    (DcmDslDiagReqTimeoutMs 50)
-    (DcmDslDiagResTimeoutMs 100)
+    (DcmMainFunctionPeriodMs 10)
+    (DcmS3ServerMs 5000)
+    (DcmSecurityAttemptsMax 3)
+    (DcmTxBufferSize 32)
     (rx-pdu diag-request-physical)
     (rx-pdu diag-request-functional)
-    (tx-pdu diag-response))
+    (tx-pdu diag-response)
+    (protocol-row physical (rx-pdu diag-request-physical) (tx-pdu diag-response) (rx-buffer-size 32))
+    (protocol-row functional (rx-pdu diag-request-functional) (tx-pdu diag-response) (functional #t))
+    (session default (id #x01))
+    (session programming (id #x02))
+    (session extended (id #x03))
+    (security level-1 (level #x01) (get-seed Diag_GetSeed) (compare-key Diag_CompareKey))
+    (did version-info (number #xF190) (read Diag_ReadVersionInfo))
+    (service read-data-by-id (sid #x22) (min-length 3) (handler Dcm_DspReadDataByIdentifier)))
   (module Dem
     (DemMaxEventEntries 64)))
 ```
@@ -151,4 +161,4 @@ racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generate
 
 ## 后续
 
-下一步是 Dcm 的服务与连接（给 `rx-pdu`、`tx-pdu` 补字段）、Dem 的事件、Com 的信号与 IPDU，以及跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
+下一步是 Dem 的事件、Com 的信号与 IPDU、Dcm 第二批服务（0x28、0x2E、0x31、0x19、0x2F 的处理函数与对应表字段），以及跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
