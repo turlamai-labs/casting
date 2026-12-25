@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- CI 的 `joint-build` 作业：用本分支的 casting 重新生成 `turlamai/chassis` 主分支的 `test/config/chassis-test.rkt`，生成结果必须与 chassis 入库的配置文件一致，且 chassis 的主机测试在生成结果上通过（只读令牌 `CROSS_REPO_READ_TOKEN`）。
+
 ## [0.14.1] - 2026-12-25
 
 ### Fixed
