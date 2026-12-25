@@ -505,10 +505,10 @@
                              "PDU the answers of this row leave on.")
             (boolean-field 'functional "DcmFunctional" #f
                            "Requests are functionally addressed: only services that answer them do.")
-            (integer-field 'rx-buffer-size "DcmRxBufferSize" 8 1 255
-                           "Capacity of the buffer for one request in bytes.")
             (buffer-field 'rx-buffer "DcmRxBuffer" 'rx-buffer-size
-                          "Buffer for one request."))
+                          "Buffer for one request.")
+            (integer-field 'rx-buffer-size "DcmRxBufferSize" 8 1 255
+                           "Capacity of the buffer for one request in bytes."))
            #f
            "One connection to the tester: a receive PDU, a transmit PDU and a request buffer.")
     (table 'session "Dcm_SessionRowType" "DcmSessions"
