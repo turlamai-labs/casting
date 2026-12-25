@@ -66,7 +66,7 @@
 ;; A complete set of instances is valid; security and did tables may be empty.
 ;; The download protection parameters: the enum becomes its macro, the
 ;; lengths stay integers, a CMAC length outside 1..16 is a problem.
-(let-values ([(section problems) (dcm (append valid-entries '((DcmDownloadProtection cmac) (DcmDownloadMacLength 12) (DcmDownloadKeyId 3))))])
+(let-values ([(section problems) (dcm (append valid-entries '((DcmDownloadProtection cmac) (DcmDownloadMacLength 12) (DcmDownloadKeyId 3) (DcmAuthCaKeyId 1) (DcmAuthTesterKeyId 5) (DcmAuthLevel 1))))])
   (check-equal? problems '())
   (define values (module-config-values section))
   (check-equal? (cdr (assq 'DcmDownloadProtection values)) 'cmac)
