@@ -124,7 +124,7 @@
 (with-temp-directory
  (lambda ()
    (define-values (section _) (cantp valid-entries))
-   (define m (module-config 'CanTp '((CanTpPaddingByte . #x55)) (module-config-instances section)))
+   (define m (make-module-config 'CanTp '((CanTpPaddingByte . #x55)) (module-config-instances section)))
    (generate-module m (current-directory))
    (define header (file->string (build-path "CanTp_Cfg.h")))
    (define source (file->string (build-path "CanTp_Cfg.c")))
@@ -153,7 +153,7 @@
  (lambda ()
    (define-values (section _) (cantp '((channel out (mode send-only))
                                          (tx-sdu answer (channel out) (frame 1)))))
-   (generate-module (module-config 'CanTp '() (module-config-instances section)) (current-directory))
+   (generate-module (make-module-config 'CanTp '() (module-config-instances section)) (current-directory))
    (define source (file->string (build-path "CanTp_Cfg.c")))
    (check-true (initialiser source "0U," "flow-control"))))
 

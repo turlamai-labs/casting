@@ -32,9 +32,14 @@
 ;; fields as an association list.
 (struct instance (table name fields) #:transparent)
 
-;; One module section: the module name, the parameter values and the
-;; table instances, in the order written.
-(struct module-config (name values instances) #:transparent)
+;; One module section: the module name, the parameter values, the table
+;; instances, in the order written, and the headers the generated source
+;; includes (the declarations of the callbacks the configuration names).
+(struct module-config (name values instances headers) #:transparent)
+
+;; Constructor for sections written without headers.
+(define (make-module-config name values instances [headers '()])
+  (module-config name values instances headers))
 
 ;; Where an entry is in the file: 1-based line and 0-based column for
 ;; messages, and the character offsets [start, end) of the entry for
@@ -55,6 +60,7 @@
          (struct-out module-config)
          (struct-out instance)
          (struct-out problem)
+         make-module-config
          read-config
          parse-text
          problems-of
@@ -117,15 +123,19 @@
 (define (parse-section section)
   (match section
     [(list 'module name entries ...)
-     (define-values (params instances)
-       (for/fold ([params '()] [instances '()]) ([e (in-list (reverse entries))])
+     (define-values (params instances headers)
+       (for/fold ([params '()] [instances '()] [headers '()]) ([e (in-list (reverse entries))])
          (define t (and (pair? e) (symbol? (car e)) (schema-of name) (table-of (schema-of name) (car e))))
          (cond
-           [t (values params (cons (parse-instance t e) instances))]
+           [(and (pair? e) (eq? (car e) 'header))
+            (unless (and (= (length e) 2) (string? (cadr e)))
+              (error 'casting "expected (header \"<file>.h\"), got ~s" e))
+            (values params instances (cons (cadr e) headers))]
+           [t (values params (cons (parse-instance t e) instances) headers)]
            [(and (pair? e) (symbol? (car e)) (> (length e) 2))
             (error 'casting "unknown table ~a in module ~a" (car e) name)]
-           [else (values (cons (parse-parameter e) params) instances)])))
-     (keep-place section (module-config name params instances))]
+           [else (values (cons (parse-parameter e) params) instances headers)])))
+     (keep-place section (module-config name params instances headers))]
     [else (error 'casting "expected (module <Name> ...), got ~s" section)]))
 
 ;; A parsed entry keeps the place of the syntax it came from.
@@ -208,7 +218,20 @@
 ;; Problems of one module section.
 (define (module-problems m)
   (define s (schema-of (module-config-name m)))
-  (append (parameter-problems s m) (instance-problems s m)))
+  (append (header-problems m) (parameter-problems s m) (instance-problems s m)))
+
+;; A header must be a file name the C compiler finds: letters, digits,
+;; '_', '-', '.', '/' and the ".h" ending; the same header is included once.
+(define (header-problems m)
+  (define name (module-config-name m))
+  (define headers (module-config-headers m))
+  (append
+   (for/list ([h (in-list headers)]
+              #:unless (regexp-match? #px"^[A-Za-z0-9_./-]+\\.h$" h))
+     (report name 'header h (format "header ~s is not a C header file name" h)))
+   (for/list ([h (in-list (remove-duplicates headers))]
+              #:when (> (count (lambda (o) (string=? o h)) headers) 1))
+     (report name 'header h (format "header ~a is given more than once" h)))))
 
 (define (parameter-problems s m)
   (define name (module-config-name m))
