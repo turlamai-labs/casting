@@ -105,6 +105,18 @@
 
 ;; ------------------------------------------------------------ header
 
+;; The value of a derived macro: the longest configured value of a field of
+;; a table plus an offset, or the offset when the table is empty.
+(define (derived-value m spec)
+  (match spec
+    [(list (quote max) table-name field add)
+     (define values
+       (for/list ([i (in-list (instances-of m table-name))])
+         (define entry (assq field (instance-fields i)))
+         (if entry (cdr entry) 0)))
+     (+ add (if (null? values) 0 (apply max values)))]
+    [other (error (quote casting) "unknown derived macro specification ~s" other)]))
+
 (define (count-macro-lines s m)
   (for/list ([t (in-list (schema-tables s))])
     (format "#define ~a (~aU)" (table-count-macro t) (length (instances-of m (table-name t))))))
@@ -143,6 +155,8 @@
      (list "")
      (for/list ([p (in-list (schema-parameters s))])
        (format "#define ~a ~a" (macro-name p) (render-value p (value-of s m p))))
+     (for/list ([d (in-list (schema-derived s))])
+       (format "#define ~a (~aU)" (first d) (derived-value m (second d))))
      (if (null? (schema-tables s))
          '()
          (append (list "")
