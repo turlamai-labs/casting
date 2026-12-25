@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0] - 2026-12-25
+
+### Added
+
+- `IdsM` 的配置与生成：参数 `IdsMDevErrorDetect`、`IdsMReaction`（项目反应函数，省略为 `NULL_PTR`），五张规则表 `bus-off`、`unexpected-frame`（控制器、`max-count`、`window`）、`rate`、`secoc`（PDU 宏、`max-count`、`window`）和 `security-access`（`level`、`max-count`、`window`），五张表都可以为空；生成 `IdsM_Cfg.h`（实例宏、各表 `_COUNT`）和 `IdsM_Cfg.c`。
+- 派生宏增加 `(sum <表>...)`：`IDSM_RULE_COUNT` 是五张表的条数之和，IdsM 的状态数组按它定大小。
+
 ## [0.11.0] - 2026-12-25
 
 ### Added

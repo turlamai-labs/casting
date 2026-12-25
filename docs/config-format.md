@@ -159,7 +159,11 @@ racket casting-cli.rkt explain module=CanTp
     (CryptoEngineContextSize 128)
   (module SecOC
     (tx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8))
-    (rx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8))))
+    (rx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8)))
+  (module IdsM
+    (IdsMReaction Demo_IdsMReaction)
+    (bus-off storm (controller CANIF_CONTROLLER_CANC) (max-count 3) (window 10))
+    (rate diag (pdu CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL) (max-count 20) (window 50))))
 ```
 
 `Dem` 的每个 `event` 只有一个字段 `dtc`（三字节的诊断故障码，同一配置里不能重复）；事件在表中的顺序就是 `Dem` 用的事件号：`under-voltage` 是 `DEM_EVENT_UNDER_VOLTAGE`（0），表的大小是 `DEM_EVENT_COUNT`，根结构是 `Dem_Configuration`。应用代码和 `Dcm` 的回调都用这些宏，不写数字。
@@ -175,6 +179,8 @@ Can、CanIf、PduR 的生成结果遵循同样的规则：实例名变成宏（`
 PduR 的 `source` 取 `canif-rx`、`canif-tx`、`cantp-rx`、`cantp-tx`、`dcm-tx`、`secoc-tx`、`secoc-rx` 之一，表示这条路由从哪个模块的哪一侧收数据；`dest-module` 取 `canif`、`cantp`、`dcm`、`secoc`。两侧的 PDU 都写目标模块生成的宏：CanIf、CanTp 的 PDU 是 `CANIF_RX_PDU_...`、`CANTP_TX_SDU_...`，Dcm 的是 `DCM_RX_SDU_...`、`DCM_TX_SDU_...`，SecOC 的是 `SECOC_TX_PDU_...`、`SECOC_RX_PDU_...`。
 
 `SecOC` 有一个参数 `SecOCDevErrorDetect`（默认 `#t`）和两张表 `tx-pdu`、`rx-pdu`，两张表都可以为空。每个 PDU 的字段是 `data-id`（十六进制的认证数据标识，0..65535，必填）、`key`（Crypto 的密钥槽，必填）、`freshness-length`（随帧发送的新鲜值字节数，1 到 4，默认 2）、`auth-length`（认证信息的字节数，4 到 16 的偶数，默认 8）和 `max-length`（受保护部分的最大长度，默认 8）。实例名变成宏（`SECOC_TX_PDU_SENSOR`、`SECOC_RX_PDU_SENSOR`），表的大小是 `SECOC_TX_PDU_COUNT`、`SECOC_RX_PDU_COUNT`，根结构是 `SecOC_Configuration`。生成器还从表里算出两个宏：`SECOC_TX_BUFFER_SIZE` 是最长的发送 PDU 加 20（数据标识、完整新鲜值和认证信息），`SECOC_RX_BUFFER_SIZE` 是最长的接收 PDU 加 6（数据标识和新鲜值），所以缓冲区总是够用，不需要手算。
+
+`IdsM` 有两个参数：`IdsMDevErrorDetect`（默认 `#t`）和 `IdsMReaction`（项目反应函数的 C 函数名，省略时生成 `NULL_PTR`；写了函数名就要在模块段里用 `(header "X.h")` 让生成的 `IdsM_Cfg.c` 看到它的声明）。五张规则表都可以为空：`bus-off` 和 `unexpected-frame` 的字段是 `controller`（CanIf 生成的控制器宏，必填）、`max-count`（一个窗口内允许的次数，1..65535，默认 3）和 `window`（窗口长度，以 `IdsM_MainFunction` 的调用次数计，默认 10）；`rate` 和 `secoc` 的字段是 `pdu`（CanIf 接收 PDU 的宏或 SecOC 接收 PDU 的宏，必填）加同样的 `max-count` 和 `window`；`security-access` 的字段是 `level`（诊断安全等级，1..255，必填）加 `max-count` 和 `window`。同一张表里监视同一个对象的规则只能有一条。实例名变成宏（`IDSM_BUS_OFF_RULE_STORM`、`IDSM_RATE_RULE_DIAG`），各表的大小是 `<表名大写>_COUNT`，`IDSM_RULE_COUNT` 是五张表的条数之和，根结构是 `IdsM_Configuration`。
 
 ## 命令行
 
@@ -202,4 +208,4 @@ racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generate
 
 ## 后续
 
-下一步是 Com 的信号与 IPDU、SecOC 的传输协议型 PDU 与新鲜值持久化、IdsM 的规则与阈值表、跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
+下一步是 Com 的信号与 IPDU、SecOC 的传输协议型 PDU 与新鲜值持久化、跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
