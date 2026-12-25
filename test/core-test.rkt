@@ -35,7 +35,7 @@
   (values code (get-output-string out)))
 
 ;; version
-(check-equal? (request "version") "0.9.0")
+(check-equal? (request "version") "0.10.0")
 
 ;; check: a valid configuration yields no problems
 (check-equal? (request "check" (cons "path" (path->string example))) '())
@@ -64,7 +64,7 @@
 (let ([dir (make-temporary-file "casting-out~a" 'directory)])
   (define written (request "generate" (cons "path" (path->string example))
                            (cons "out" (path->string dir))))
-  (check-equal? (map (lambda (f) (hash-ref f "module")) written) '("Can" "CanIf" "CanTp" "PduR" "Dcm" "Dem" "Fls" "Fee" "NvM"))
+  (check-equal? (map (lambda (f) (hash-ref f "module")) written) (quote ("Can" "CanIf" "CanTp" "PduR" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto")))
   (check-true (file-exists? (build-path dir "Can_Cfg.h")))
   (check-true (file-exists? (build-path dir "Dem_Cfg.c")))
   (delete-directory/files dir))
@@ -78,7 +78,7 @@
 (check-equal? (hash-ref doc "default") "NONE")
 
 (check-equal? (map (lambda (m) (hash-ref m "name")) (request "explain"))
-              '("Can" "CanIf" "PduR" "CanTp" "Dcm" "Dem" "Fls" "Fee" "NvM"))
+              (quote ("Can" "CanIf" "PduR" "CanTp" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto")))
 (check-equal? (app-error-code (refusal "explain" (cons "module" "Nope")))
               "unknown-module")
 (check-equal? (app-error-code (refusal "explain" (cons "module" "Can") (cons "parameter" "Nope")))
@@ -87,7 +87,7 @@
 ;; command line: JSON on stdout and the documented exit codes
 (let-values ([(code out) (run-cli "version")])
   (check-equal? code 0)
-  (check-equal? (string-trim out) "\"0.9.0\""))
+  (check-equal? (string-trim out) "\"0.10.0\""))
 
 (let-values ([(code out) (run-cli "check" (format "path=~a" example))])
   (check-equal? code 0)

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.0] - 2026-12-25
+
+### Added
+
+- `Crypto` 的配置与生成：`CryptoKeySlotMax`、`CryptoKeyLengthMax`（16..64，不能短于 AES-128 密钥）、`CryptoEngineContextSize`、`CryptoDevErrorDetect`，生成 `Crypto_Cfg.h`（没有表和根结构，`Crypto_Cfg.c` 只含头文件）。算法由项目绑定的引擎提供，配置里没有密钥。
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

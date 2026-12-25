@@ -739,7 +739,24 @@
                (root-field "NvMJobErrorNotification" '(scalar NvMJobErrorNotification))))
    #:includes (list "NvM_Types.h" "Fee_Cfg.h")))
 
-(define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema fls-schema fee-schema nvm-schema))
+;; Module Crypto: the cryptographic service. The service keeps the key
+;; slots and the rules, the engine (a chip security module or a software
+;; library bound by the project) keeps the algorithms, so the configuration
+;; is a set of parameters and no table.
+(define crypto-schema
+  (make-schema
+   'Crypto
+   (list
+    (boolean-parameter 'CryptoDevErrorDetect "CRYPTO_DEV_ERROR_DETECT" #t
+                       "Report development errors of the cryptographic service.")
+    (integer-parameter 'CryptoKeySlotMax "CRYPTO_KEY_SLOT_MAX" 4 1 255
+                        "Number of key slots of the service.")
+    (integer-parameter 'CryptoKeyLengthMax "CRYPTO_KEY_LENGTH_MAX" 16 16 64
+                        "Longest key a slot holds in bytes; at least the AES-128 key length.")
+    (integer-parameter 'CryptoEngineContextSize "CRYPTO_ENGINE_CONTEXT_SIZE" 112 4 4096
+                        "Bytes reserved for the workspace of the engine; a Crypto_Init with a larger engine fails."))))
+
+(define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema fls-schema fee-schema nvm-schema crypto-schema))
 
 ;; ------------------------------------------------------------ queries
 
