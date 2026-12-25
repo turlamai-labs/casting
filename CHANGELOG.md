@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.14.1] - 2026-12-25
+
+### Fixed
+
+- 生成的 `IdsM_Cfg.h` 包含 `CanIf_Cfg.h` 和 `SecOC_Cfg.h`：规则表引用的控制器宏和 PDU 宏来自这两个头，此前生成的 `IdsM_Cfg.c` 在自己的工程里编译不过。
+- `casting version`、MCP 的版本号和包信息恢复一致（`version.rkt` 自 0.13.0 起停在 0.12.0）。
+
+### Added
+
+- CI 的 `joint-build` 作业：用本分支的 casting 重新生成 `turlamai/chassis` 主分支的 `test/config/chassis-test.rkt`，生成结果必须与 chassis 入库的配置文件一致，且 chassis 的主机测试在生成结果上通过。
+
 ## [0.14.0] - 2026-12-25
 
 ### Added

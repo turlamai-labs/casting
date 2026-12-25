@@ -942,7 +942,8 @@
    #:derived (list (sum-macro "IDSM_RULE_COUNT"
                              '(bus-off unexpected-frame rate security-access secoc)
                              "Number of rules of all five tables."))
-   #:includes (list "IdsM_Types.h")))
+   ;; The rules name the controllers and PDUs of the bus configuration.
+   #:includes (list "IdsM_Types.h" "CanIf_Cfg.h" "SecOC_Cfg.h")))
 
 
 (define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema fls-schema fee-schema nvm-schema crypto-schema secoc-schema idsm-schema))
