@@ -1,10 +1,10 @@
 # Casting
 
-Private, proprietary configuration tool for the `chassis` base software stack, written in Racket. It reads one ECU configuration file, validates it against the parameter schema of every module and generates the `<Module>_Cfg.h` and `<Module>_Cfg.c` files that the stack compiles.
+Open source configuration tool for the `chassis` base software stack, written in Racket. It reads one ECU configuration file, validates it against the parameter schema of every module and generates the `<Module>_Cfg.h` and `<Module>_Cfg.c` files that the stack compiles.
 
 **Status: stage 1.** Scalar module parameters and the tables of Can (controllers, transmit and receive objects), CanIf (controllers, transmit and receive PDUs), PduR (routes), CanTp (channels, receive and transmit N-SDUs) Dcm (protocol rows, sessions, security levels, data identifiers, services), Dem (events), Fls (parameters), Fee (blocks), NvM (blocks) and Crypto (parameters) SecOC (secured transmit and receive PDUs) and IdsM (rule tables of the intrusion detection) are supported; Com tables follow. Nothing is production ready yet.
 
-This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
+Licensed under the Apache License, Version 2.0; see `LICENSE`. You may use, modify and distribute this software under the terms of that licence. It is provided without warranty of any kind.
 
 ## Usage
 
