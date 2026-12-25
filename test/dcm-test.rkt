@@ -159,3 +159,7 @@
 (check-equal? (selected-modules (hash "modules" "Dcm, Can")) '(Dcm Can))
 (check-equal? (selected-modules (hash "modules" "Dcm,")) '(Dcm))
 (check-false (selected-modules (hash)))
+
+;; The fields of a row come in the order of the C structure: the buffer
+;; pointer before its size.
+(check-true (regexp-match? #px"DcmProtocolRows_P,[^\n]*\n[^\n]*\\(32U\\)," (cdr generated)))
