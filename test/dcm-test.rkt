@@ -6,6 +6,8 @@
 
 (require rackunit
          racket/file
+         racket/path
+         racket/pretty
          racket/runtime-path
          racket/string
          "../casting/config.rkt"
@@ -136,3 +138,17 @@
                         (messages-of (append (list '(header "Diag.c")) valid-entries))))
 (check-not-false (member "Dcm: header Diag_Cbk.h is given more than once"
                         (messages-of (append (list '(header "Diag_Cbk.h") '(header "Diag_Cbk.h")) valid-entries))))
+
+;; A check or a generation limited to some modules: the other sections are
+;; neither checked nor reported as missing, and only the wanted files are
+;; written.
+(let ()
+  (define dir (make-temporary-file "casting~a" 'directory))
+  (define path (build-path dir "only-dcm.rkt"))
+  (with-output-to-file path #:exists 'replace
+    (lambda () (pretty-write `(ecu only-dcm (module Dcm ,@valid-entries)))))
+  (define config (read-config path))
+  (check-not-false (member "Can: module Can is missing from the configuration" (validate config)))
+  (check-equal? (parameterize ([current-modules '(Dcm)]) (validate config)) '())
+  (define written (parameterize ([current-modules '(Dcm)]) (generate-module (car (ecu-modules config)) dir)))
+  (check-equal? (map (lambda (p) (string-append (path->string (file-name-from-path p)))) written) (list "Dcm_Cfg.h" "Dcm_Cfg.c")))

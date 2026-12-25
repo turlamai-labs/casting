@@ -55,6 +55,11 @@
 ;; consulted while validating and editing.
 (define current-positions (make-parameter (make-hash)))
 
+;; The modules a check or a generation is limited to, or #f for every
+;; module of the schema. Sections of other modules are then neither
+;; checked nor reported as missing.
+(define current-modules (make-parameter #f))
+
 (provide (struct-out ecu)
          (struct-out place)
          (struct-out module-config)
@@ -69,7 +74,8 @@
          instances-of
          instance-named
          value-of-field
-         place-of)
+         place-of
+         current-modules)
 
 ;; Parses the text of a configuration file. Every entry remembers where in
 ;; the text it is, so that problems can point at it and edits can replace
@@ -190,13 +196,14 @@
 ;; configuration is valid.
 (define (problems-of config)
   (parameterize ([current-positions (or (ecu-positions config) (make-hash))])
-    (define known (module-names))
+    (define all (module-names))
+    (define known (or (current-modules) all))
     (append
      (for/list ([m (in-list (ecu-modules config))]
-                #:unless (member (module-config-name m) known))
+                #:unless (member (module-config-name m) all))
        (report (module-config-name m) #f m
                (format "module ~a is not configurable; did you mean ~a?"
-                       (module-config-name m) (suggest (module-config-name m) known))))
+                       (module-config-name m) (suggest (module-config-name m) all))))
      (append-map module-problems (filter (lambda (m) (member (module-config-name m) known))
                                          (ecu-modules config)))
      (for/list ([name (in-list known)]
