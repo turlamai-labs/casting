@@ -43,13 +43,16 @@
                    (make-module-config 'Fls '() '())
                    (make-module-config 'Fee '() (list (instance 'block 'b '((size . 8)))))
                    (make-module-config 'NvM '() (list (instance 'block 'b '((length . 8)))))
-                   (make-module-config (quote Crypto) (quote ()) (quote ())))
+                   (make-module-config (quote Crypto) (quote ()) (quote ()))
+                   (make-module-config (quote SecOC) (quote ()) (quote ())))
+
+
                    (make-hash)))
 
 
 ;; Reading and validating the example configuration.
 (check-equal? (ecu-name (read-config example)) 'lidar-demo)
-(check-equal? (map module-config-name (ecu-modules (read-config example))) (quote (Can CanIf CanTp PduR Dcm Dem Fls Fee NvM Crypto)))
+(check-equal? (map module-config-name (ecu-modules (read-config example))) (quote (Can CanIf CanTp PduR Dcm Dem Fls Fee NvM Crypto SecOC)))
 (check-equal? (validate (read-config example)) '())
 
 ;; Value checks of every type.

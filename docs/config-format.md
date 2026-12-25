@@ -87,7 +87,9 @@ racket casting-cli.rkt explain module=CanTp
     (route request-received-physical (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL)
       (dest-pdu DCM_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-module dcm))
     (route answer-request (source dcm-tx) (src-pdu DCM_TX_SDU_DIAG_RESPONSE)
-      (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp)))
+      (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp))
+    (route secured (source secoc-tx) (src-pdu SECOC_TX_PDU_SENSOR) (dest-pdu CANIF_TX_PDU_SENSOR) (dest-module canif))
+    (route received (source canif-rx) (src-pdu CANIF_RX_PDU_SENSOR) (dest-pdu SECOC_RX_PDU_SENSOR) (dest-module secoc)))
   (module CanTp
     (CanTpDevErrorDetect #t)
     (CanTpPaddingByte #xAA)
@@ -154,7 +156,10 @@ racket casting-cli.rkt explain module=CanTp
     (block settings (length 256) (data Settings)))
   (module Crypto
     (CryptoKeySlotMax 6)
-    (CryptoEngineContextSize 128)))
+    (CryptoEngineContextSize 128)
+  (module SecOC
+    (tx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8))
+    (rx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8))))
 ```
 
 `Dem` 的每个 `event` 只有一个字段 `dtc`（三字节的诊断故障码，同一配置里不能重复）；事件在表中的顺序就是 `Dem` 用的事件号：`under-voltage` 是 `DEM_EVENT_UNDER_VOLTAGE`（0），表的大小是 `DEM_EVENT_COUNT`，根结构是 `Dem_Configuration`。应用代码和 `Dcm` 的回调都用这些宏，不写数字。
@@ -167,7 +172,9 @@ racket casting-cli.rkt explain module=CanTp
 
 Can、CanIf、PduR 的生成结果遵循同样的规则：实例名变成宏（`CAN_CONTROLLER_CANC`、`CAN_HTH_DIAG_RESPONSE`、`CAN_HRH_DIAG`、`CANIF_TX_PDU_DIAG_RESPONSE`、`CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL`、`PDUR_ROUTE_REQUEST_PHYSICAL`），表的大小是 `<表名大写>_COUNT`，根结构是 `Can_Configuration`、`CanIf_Configuration`、`PduR_Configuration`。跨模块的引用直接写另一模块生成的宏，例如 CanIf 的 `hth` 写 `CAN_HTH_DIAG_RESPONSE`，PduR 的 `src-pdu` 写 `CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL`。
 
-PduR 的 `source` 取 `canif-rx`、`canif-tx`、`cantp-rx`、`cantp-tx`、`dcm-tx` 之一，表示这条路由从哪个模块的哪一侧收数据；`dest-module` 取 `canif`、`cantp`、`dcm`。两侧的 PDU 都写目标模块生成的宏：CanIf、CanTp 的 PDU 是 `CANIF_RX_PDU_...`、`CANTP_TX_SDU_...`，Dcm 的是 `DCM_RX_SDU_...`、`DCM_TX_SDU_...`。
+PduR 的 `source` 取 `canif-rx`、`canif-tx`、`cantp-rx`、`cantp-tx`、`dcm-tx`、`secoc-tx`、`secoc-rx` 之一，表示这条路由从哪个模块的哪一侧收数据；`dest-module` 取 `canif`、`cantp`、`dcm`、`secoc`。两侧的 PDU 都写目标模块生成的宏：CanIf、CanTp 的 PDU 是 `CANIF_RX_PDU_...`、`CANTP_TX_SDU_...`，Dcm 的是 `DCM_RX_SDU_...`、`DCM_TX_SDU_...`，SecOC 的是 `SECOC_TX_PDU_...`、`SECOC_RX_PDU_...`。
+
+`SecOC` 有一个参数 `SecOCDevErrorDetect`（默认 `#t`）和两张表 `tx-pdu`、`rx-pdu`，两张表都可以为空。每个 PDU 的字段是 `data-id`（十六进制的认证数据标识，0..65535，必填）、`key`（Crypto 的密钥槽，必填）、`freshness-length`（随帧发送的新鲜值字节数，1 到 4，默认 2）、`auth-length`（认证信息的字节数，4 到 16 的偶数，默认 8）和 `max-length`（受保护部分的最大长度，默认 8）。实例名变成宏（`SECOC_TX_PDU_SENSOR`、`SECOC_RX_PDU_SENSOR`），表的大小是 `SECOC_TX_PDU_COUNT`、`SECOC_RX_PDU_COUNT`，根结构是 `SecOC_Configuration`。生成器还从表里算出两个宏：`SECOC_TX_BUFFER_SIZE` 是最长的发送 PDU 加 20（数据标识、完整新鲜值和认证信息），`SECOC_RX_BUFFER_SIZE` 是最长的接收 PDU 加 6（数据标识和新鲜值），所以缓冲区总是够用，不需要手算。
 
 ## 命令行
 
@@ -195,4 +202,4 @@ racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generate
 
 ## 后续
 
-下一步是 Com 的信号与 IPDU、Dcm 第二批服务（0x28、0x2E、0x31、0x19、0x2F 的处理函数与对应表字段），以及跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
+下一步是 Com 的信号与 IPDU、SecOC 的传输协议型 PDU 与新鲜值持久化、IdsM 的规则与阈值表、跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。

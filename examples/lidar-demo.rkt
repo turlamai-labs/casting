@@ -9,6 +9,7 @@
     ;; answer and the receive object of the requests are the only objects.
     (controller canc (baudrate 500000) (tx-queue-size 8))
     (hth diag-response (controller canc) (handle 0) (can-id #x7E8))
+    (hth secured (controller canc) (handle 1) (can-id #x321))
     (hrh diag (controller canc) (handle 0)))
   (module CanIf
     (CanIfDevErrorDetect #t)
@@ -17,7 +18,10 @@
     (controller canc)
     (tx-pdu diag-response (controller canc) (hth CAN_HTH_DIAG_RESPONSE) (can-id #x7E8))
     (rx-pdu diag-request-physical (controller canc) (hrh CAN_HRH_DIAG) (can-id #x7E1))
-    (rx-pdu diag-request-functional (controller canc) (hrh CAN_HRH_DIAG) (can-id #x7DF)))
+    (rx-pdu diag-request-functional (controller canc) (hrh CAN_HRH_DIAG) (can-id #x7DF))
+    ;; Secured frames of the SecOC example PDU share the receive object.
+    (tx-pdu secured (controller canc) (hth CAN_HTH_SECURED) (can-id #x321))
+    (rx-pdu secured (controller canc) (hrh CAN_HRH_DIAG) (can-id #x321)))
   (module CanTp
     (CanTpDevErrorDetect #t)
     (CanTpPaddingByte #xAA)
@@ -56,7 +60,11 @@
     (route request-received-physical (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-pdu DCM_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-module dcm))
     (route request-received-functional (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL) (dest-pdu DCM_RX_SDU_DIAG_REQUEST_FUNCTIONAL) (dest-module dcm))
     (route answer-sent (source cantp-tx) (src-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-module dcm))
-    (route answer-request (source dcm-tx) (src-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp)))
+        (route answer-request (source dcm-tx) (src-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp))
+    ;; Secured frames: the secured I-PDU of SecOC leaves on the bus, a
+    ;; received secured frame goes to SecOC.
+    (route secured-frame (source secoc-tx) (src-pdu SECOC_TX_PDU_SENSOR) (dest-pdu CANIF_TX_PDU_SECURED) (dest-module canif))
+    (route secured-received (source canif-rx) (src-pdu CANIF_RX_PDU_SECURED) (dest-pdu SECOC_RX_PDU_SENSOR) (dest-module secoc)))
   (module Dcm
     ;; Declarations of the diagnostic callbacks named below.
     (header "Diag_Cbk.h")
@@ -108,4 +116,10 @@
     (block settings (length 256) (data Settings)))
   (module Crypto
     (CryptoKeySlotMax 6)
-    (CryptoEngineContextSize 128)))
+    (CryptoEngineContextSize 128))
+  ;; One secured PDU in both directions: two freshness bytes and an eight
+  ;; byte authenticator with the key of crypto slot 0.
+  (module SecOC
+    (SecOCDevErrorDetect #t)
+    (tx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8))
+    (rx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8))))

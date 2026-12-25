@@ -44,6 +44,7 @@
          (struct-out root)
          (struct-out schema)
          make-schema
+         max-macro
          module-names
          schema-of
          table-of
@@ -94,7 +95,7 @@
 ;; for them and a null pointer into the root structure. Every other table
 ;; needs at least one instance.
 (define (table-may-be-empty? t)
-  (member (table-name t) '(security did)))
+  (member (table-name t) '(security did tx-pdu rx-pdu)))
 
 ;; One member of the root structure: the C member name and where its value
 ;; comes from: (scalar <Parameter>), (count <table>) or (table <table>).
@@ -108,13 +109,23 @@
 ;; tables: list of table
 ;; root: root or #f
 ;; includes: headers the generated header includes besides Std_Types.h
-(struct schema (module parameters tables root includes) #:transparent)
+;; derived: list of (macro spec doc); the generator writes one macro per
+;; entry with a value computed from the tables, so that a buffer size never
+;; disagrees with the longest instance. spec is (max <table> <field> <add>):
+;; the configured value of the field of the longest instance plus add, or add
+;; when the table is empty.
+(struct schema (module parameters tables root includes derived) #:transparent)
 
 (define (make-schema module parameters
                      #:tables [tables '()]
                      #:root [root #f]
-                     #:includes [includes '()])
-  (schema module parameters tables root includes))
+                     #:includes [includes '()]
+                     #:derived [derived '()])
+  (schema module parameters tables root includes derived))
+
+;; A derived macro: the longest value of a field of a table plus an offset.
+(define (max-macro macro table-name field add doc)
+  (list macro (list 'max table-name field add) doc))
 
 ;; ------------------------------------------------------------ constructors
 
@@ -350,7 +361,9 @@
                         '("PDUR_SOURCE_CANIF_TX" canif-tx)
                         '("PDUR_SOURCE_CANTP_RX" cantp-rx)
                         '("PDUR_SOURCE_CANTP_TX" cantp-tx)
-                        '("PDUR_SOURCE_DCM_TX" dcm-tx))
+                        '("PDUR_SOURCE_DCM_TX" dcm-tx)
+                        '("PDUR_SOURCE_SECOC_TX" secoc-tx)
+                        '("PDUR_SOURCE_SECOC_RX" secoc-rx))
             (identifier-field 'src-pdu "SrcPduId" #f
                               "Identifier the source module uses: a macro of that module's configuration or a number.")
             (identifier-field 'dest-pdu "DestPduId" #f
@@ -359,7 +372,8 @@
                         "Module the PDU is handed to."
                         '("PDUR_DEST_CANIF" canif)
                         '("PDUR_DEST_CANTP" cantp)
-                        '("PDUR_DEST_DCM" dcm)))
+                        '("PDUR_DEST_DCM" dcm)
+                        '("PDUR_DEST_SECOC" secoc)))
            (duplicate-key-problems '(source src-pdu) route-problems)
            "Route of one PDU from one module to another."))
    #:root
@@ -368,7 +382,7 @@
                (root-field "PduRRoutes" '(table route))))
    ;; The identifiers of the other modules are written as they are
    ;; generated, so the router configuration includes their headers.
-   #:includes (list "PduR_Types.h" "CanIf_Cfg.h" "CanTp_Cfg.h" "Dcm_Cfg.h")))
+   #:includes (list "PduR_Types.h" "CanIf_Cfg.h" "CanTp_Cfg.h" "Dcm_Cfg.h" "SecOC_Cfg.h")))
 
 ;; Module CanTp: transport layer (ISO 15765-2). One channel carries the
 ;; N-SDUs that point to it; the receive and transmit lists are ordered as
@@ -756,7 +770,77 @@
     (integer-parameter 'CryptoEngineContextSize "CRYPTO_ENGINE_CONTEXT_SIZE" 112 4 4096
                         "Bytes reserved for the workspace of the engine; a Crypto_Init with a larger engine fails."))))
 
-(define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema fls-schema fee-schema nvm-schema crypto-schema))
+;; The authenticator length must be even; the freshness length is bounded by
+;; its range. A message names the PDU.
+(define (secoc-length-problems fields instance-names all)
+  (define (value n) (define e (assq n fields)) (if e (cdr e) 'default))
+  (define auth (value 'auth-length))
+  (if (and (number? auth) (odd? auth))
+      (list "auth-length must be an even number of bytes")
+      '()))
+
+;; Module SecOC: the secure onboard communication of interface PDUs. A
+;; secured I-PDU is the authentic I-PDU followed by the low bytes of a
+;; freshness counter and a truncated AES-CMAC over the data identifier, the
+;; full counter and the authentic I-PDU. The buffer sizes are derived from
+;; the longest PDU, so they never disagree with the tables.
+(define secoc-schema
+  (make-schema
+   'SecOC
+   (list
+    (boolean-parameter 'SecOCDevErrorDetect "SECOC_DEV_ERROR_DETECT" #t
+                       "Report development errors of the secure onboard communication."))
+   #:tables
+   (list
+    (table 'tx-pdu "SecOC_TxPduConfigType" "SecOCTxPdus" "SECOC_TX_PDU" "SECOC_TX_PDU_COUNT"
+           (list
+            (index-field 'id "SecOCTxPduId"
+                         "Identifier of the transmit PDU towards the upper layer and the router: the position in the list." 0)
+            (hex-field 'data-id "SecOCDataId" #f 0 65535
+                       "Data identifier that enters the authenticator; the receiver must hold the same value.")
+            (integer-field 'key "SecOCKeyId" #f 0 255
+                           "Key slot of the crypto service that holds the authenticator key.")
+            (integer-field 'freshness-length "SecOCFreshnessValueLength" 2 1 4
+                           "Low bytes of the freshness counter carried in the secured I-PDU.")
+            (integer-field 'auth-length "SecOCAuthInfoLength" 8 4 16
+                           "First bytes of the CMAC carried as the authenticator; an even number.")
+            (integer-field 'max-length "SecOCAuthPduMaxLength" 8 0 65535
+                           "Longest authentic I-PDU accepted from the upper layer, in bytes."))
+           secoc-length-problems
+           "Secured transmit PDU of the secure onboard communication.")
+    (table 'rx-pdu "SecOC_RxPduConfigType" "SecOCRxPdus" "SECOC_RX_PDU" "SECOC_RX_PDU_COUNT"
+           (list
+            (index-field 'id "SecOCRxPduId"
+                         "Identifier of the receive PDU towards the router: the position in the list." 0)
+            (hex-field 'data-id "SecOCDataId" #f 0 65535
+                       "Data identifier that enters the authenticator; must match the transmitter.")
+            (integer-field 'key "SecOCKeyId" #f 0 255
+                           "Key slot of the crypto service that holds the authenticator key.")
+            (integer-field 'freshness-length "SecOCFreshnessValueLength" 2 1 4
+                           "Low bytes of the freshness counter expected in the secured I-PDU.")
+            (integer-field 'auth-length "SecOCAuthInfoLength" 8 4 16
+                           "First bytes of the CMAC compared; an even number.")
+            (integer-field 'max-length "SecOCAuthPduMaxLength" 8 0 65535
+                           "Longest authentic I-PDU accepted, in bytes."))
+           secoc-length-problems
+           "Secured receive PDU of the secure onboard communication."))
+   #:root
+   (root "SecOC_ConfigType" "SecOC_Configuration"
+         (list (root-field "SecOCTxPduCount" '(count tx-pdu))
+               (root-field "SecOCTxPdus" '(table tx-pdu))
+               (root-field "SecOCRxPduCount" '(count rx-pdu))
+               (root-field "SecOCRxPdus" '(table rx-pdu))))
+   ;; The transmit buffer holds the longest authentic I-PDU plus the data
+   ;; identifier, the freshness value and the truncated authenticator; a
+   ;; receive buffer holds it plus the data identifier and freshness value.
+   #:derived (list (max-macro "SECOC_TX_BUFFER_SIZE" 'tx-pdu 'max-length 20
+                              "Longest transmit PDU plus data identifier, freshness value and authenticator.")
+                   (max-macro "SECOC_RX_BUFFER_SIZE" 'rx-pdu 'max-length 6
+                              "Longest receive PDU plus data identifier and freshness value."))
+   #:includes (list "SecOC_Types.h")))
+
+
+(define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema fls-schema fee-schema nvm-schema crypto-schema secoc-schema))
 
 ;; ------------------------------------------------------------ queries
 

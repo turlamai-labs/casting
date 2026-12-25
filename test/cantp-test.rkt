@@ -29,7 +29,7 @@
                     (protocol-row p (rx-pdu request) (tx-pdu response))
                     (session s (id 1))
                     (service t (sid #x3E) (handler Dcm_DspTesterPresent)))
-                  (module Dem (event e (dtc #x123456))) (module Fls) (module Fee (block b (size 8))) (module NvM (block b (length 8))) (module Crypto))))
+                  (module Dem (event e (dtc #x123456))) (module Fls) (module Fee (block b (size 8))) (module NvM (block b (length 8))) (module Crypto) (module SecOC))))
 
 
 

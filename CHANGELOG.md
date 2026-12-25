@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0] - 2026-12-25
+
+### Added
+
+- `SecOC` 的配置与生成：参数 `SecOCDevErrorDetect`，表 `tx-pdu` 和 `rx-pdu`（字段 `data-id`、`key`、`freshness-length`、`auth-length`、`max-length`），生成 `SecOC_Cfg.h`（实例宏、`SECOC_TX_PDU_COUNT`、`SECOC_RX_PDU_COUNT`）和 `SecOC_Cfg.c`。两张表都可以为空。
+- 派生宏：`SECOC_TX_BUFFER_SIZE` 是最长的发送 PDU 加 20，`SECOC_RX_BUFFER_SIZE` 是最长的接收 PDU 加 6，由表算出，缓冲区与表不会不一致。
+- `PduR` 的 `source` 增加 `secoc-tx`、`secoc-rx`，`dest-module` 增加 `secoc`，受保护的路由和普通路由写法相同。
+
 ## [0.10.0] - 2026-12-25
 
 ### Added
