@@ -39,7 +39,7 @@
                                          (instance 'protocol-row 'p '((rx-pdu . request) (tx-pdu . response)))
                                          (instance 'session 's '((id . 1)))
                                          (instance 'service 't '((sid . #x3E) (handler . Dcm_DspTesterPresent)))))
-                   (make-module-config 'Dem '() '())) (make-hash)))
+                   (make-module-config 'Dem '() (list (instance 'event 'e '((dtc . #x123456)))))) (make-hash)))
 
 
 ;; Reading and validating the example configuration.

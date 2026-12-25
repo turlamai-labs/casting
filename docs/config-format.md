@@ -130,8 +130,12 @@ racket casting-cli.rkt explain module=CanTp
     (did version-info (number #xF190) (read Diag_ReadVersionInfo))
     (service read-data-by-id (sid #x22) (min-length 3) (handler Dcm_DspReadDataByIdentifier)))
   (module Dem
-    (DemMaxEventEntries 64)))
+    (event under-voltage (dtc #x123456))
+    (event sensor-open (dtc #x123457))
+    (event sensor-short (dtc #x000001))))
 ```
+
+`Dem` 的每个 `event` 只有一个字段 `dtc`（三字节的诊断故障码，同一配置里不能重复）；事件在表中的顺序就是 `Dem` 用的事件号：`under-voltage` 是 `DEM_EVENT_UNDER_VOLTAGE`（0），表的大小是 `DEM_EVENT_COUNT`，根结构是 `Dem_Configuration`。应用代码和 `Dcm` 的回调都用这些宏，不写数字。
 
 生成的 `CanTp_Cfg.h` 里，每个实例得到一个供上层引用的宏：通道 `diag` 是 `CANTP_CHANNEL_DIAG`，接收 N-SDU `diag-request-physical` 是 `CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL`，以此类推；表的大小是 `CANTP_CHANNEL_COUNT`、`CANTP_RX_SDU_COUNT`、`CANTP_TX_SDU_COUNT`。`CanTp_Cfg.c` 里的数组按配置文件的顺序排列，每个值后面用注释标出它来自哪个字段，所以生成的文件可以对照配置文件直接阅读。
 
@@ -165,4 +169,4 @@ racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generate
 
 ## 后续
 
-下一步是 Dem 的事件、Com 的信号与 IPDU、Dcm 第二批服务（0x28、0x2E、0x31、0x19、0x2F 的处理函数与对应表字段），以及跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。
+下一步是 Com 的信号与 IPDU、Dcm 第二批服务（0x28、0x2E、0x31、0x19、0x2F 的处理函数与对应表字段），以及跨模块引用的校验（确认引用的宏在目标模块的配置里存在），然后是从 DBC、LDF、ODX 导入，再往后是 ARXML 导入导出，用来和主机厂的工具交换配置。

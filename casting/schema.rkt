@@ -593,19 +593,31 @@
                (root-field "DcmServiceRows" '(table service))))
    #:includes (list "Dcm_Types.h" "Dcm_Services.h" "Dcm_Cbk.h")))
 
-;; Module Dem: diagnostic event manager.
+;; Module Dem: diagnostic event manager. One event is one DTC; the
+;; identifier towards the application and the diagnostic manager is the
+;; position in the event list, written as the macro DEM_EVENT_<NAME>.
+(define (dtc-problems key)
+  (format "DTC #x~a is given more than once" (number->string (car key) 16)))
+
 (define dem-schema
   (make-schema
    'Dem
    (list
     (boolean-parameter 'DemDevErrorDetect "DEM_DEV_ERROR_DETECT" #t
-                       "Report development errors of the event manager.")
-    (integer-parameter 'DemMaxEventEntries "DEM_MAX_EVENT_ENTRIES" 32 1 255
-                       "Number of event status records kept at the same time.")
-    (enum-parameter 'DemClearBehavior "DEM_CLEAR_BEHAVIOR" 'CLEAR_ALL_EVENTS
-                    "What ClearDiagnosticInformation clears."
-                    '("DEM_CLEAR_ALL_EVENTS" CLEAR_ALL_EVENTS)
-                    '("DEM_CLEAR_SINGLE_EVENT" CLEAR_SINGLE_EVENT)))))
+                       "Report development errors of the event manager."))
+   #:tables
+   (list
+    (table 'event "Dem_EventType" "DemEvents"
+           "DEM_EVENT" "DEM_EVENT_COUNT"
+           (list
+            (hex-field 'dtc "DemDtc" #f 0 #xFFFFFF
+                       "Diagnostic trouble code of the event (three bytes)."))
+           (duplicate-key-problems '(dtc) dtc-problems)
+           "Event with its diagnostic trouble code."))
+   #:root
+   (root "Dem_ConfigType" "Dem_Configuration"
+         (list (root-field "DemEvents" '(table event))))
+   #:includes (list "Dem_Types.h")))
 
 (define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema))
 

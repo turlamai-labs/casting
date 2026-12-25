@@ -29,7 +29,7 @@
                     (protocol-row p (rx-pdu request) (tx-pdu response))
                     (session s (id 1))
                     (service t (sid #x3E) (handler Dcm_DspTesterPresent)))
-                  (module Dem))))
+                  (module Dem (event e (dtc #x123456))))))
     #:exists 'replace)
   (define config (read-config path))
   (delete-directory/files dir)

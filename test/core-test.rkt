@@ -35,7 +35,7 @@
   (values code (get-output-string out)))
 
 ;; version
-(check-equal? (request "version") "0.7.0")
+(check-equal? (request "version") "0.8.0")
 
 ;; check: a valid configuration yields no problems
 (check-equal? (request "check" (cons "path" (path->string example))) '())
@@ -47,7 +47,7 @@
 (define bad-config (make-temporary-file "casting-bad~a.rkt"))
 (with-output-to-file bad-config
   (lambda ()
-    (displayln "(ecu test (module Can (CanDevErrorDetect 5) (Nope #t)) (module Dcm) (module Dem))"))
+    (displayln "(ecu test (module Can (CanDevErrorDetect 5) (Nope #t)) (module Dcm) (module Dem (event e (dtc #x123456))))"))
   #:exists 'replace)
 (define messages (map (lambda (p) (hash-ref p "message"))
                       (request "check" (cons "path" (path->string bad-config)))))
@@ -87,7 +87,7 @@
 ;; command line: JSON on stdout and the documented exit codes
 (let-values ([(code out) (run-cli "version")])
   (check-equal? code 0)
-  (check-equal? (string-trim out) "\"0.7.0\""))
+  (check-equal? (string-trim out) "\"0.8.0\""))
 
 (let-values ([(code out) (run-cli "check" (format "path=~a" example))])
   (check-equal? code 0)
