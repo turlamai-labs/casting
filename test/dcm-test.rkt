@@ -29,7 +29,7 @@
                   (module CanTp (channel k) (rx-sdu q (channel k) (frame 1)) (tx-sdu a (channel k) (frame 2)))
                   (module PduR)
                   (module Dcm ,@entries)
-                  (module Dem))))
+                  (module Dem (event e (dtc #x123456))))))
     #:exists 'replace)
   (define config (read-config path))
   (delete-directory/files dir)

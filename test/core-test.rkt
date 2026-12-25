@@ -47,7 +47,7 @@
 (define bad-config (make-temporary-file "casting-bad~a.rkt"))
 (with-output-to-file bad-config
   (lambda ()
-    (displayln "(ecu test (module Can (CanDevErrorDetect 5) (Nope #t)) (module Dcm) (module Dem))"))
+    (displayln "(ecu test (module Can (CanDevErrorDetect 5) (Nope #t)) (module Dcm) (module Dem (event e (dtc #x123456))))"))
   #:exists 'replace)
 (define messages (map (lambda (p) (hash-ref p "message"))
                       (request "check" (cons "path" (path->string bad-config)))))

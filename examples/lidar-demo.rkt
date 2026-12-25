@@ -85,4 +85,6 @@
     (service security-access (sid #x27) (sessions (default extended)) (min-length 2) (handler Dcm_DspSecurityAccess))
     (service tester-present (sid #x3E) (min-length 2) (suppression #t) (handler Dcm_DspTesterPresent)))
   (module Dem
-    (DemMaxEventEntries 64)))
+    (event under-voltage (dtc #x123456))
+    (event sensor-open (dtc #x123457))
+    (event sensor-short (dtc #x000001))))

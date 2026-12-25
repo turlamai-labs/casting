@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.0] - 2026-12-25
+
+### Added
+
+- `Dem` 的 `event` 表：每个事件一个 `dtc`，生成 `DEM_EVENT_COUNT`、`DEM_EVENT_<名字>` 宏、`DemEvents` 数组与 `Dem_Configuration`；DTC 重复或缺失时报告问题，至少需要一个事件。原来的 `DemMaxEventEntries`、`DemClearBehavior` 两个参数没有对应的实现，已删除。
+
 ## [0.7.0] - 2026-12-25
 
 ### Added
