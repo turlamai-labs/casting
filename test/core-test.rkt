@@ -35,7 +35,7 @@
   (values code (get-output-string out)))
 
 ;; version
-(check-equal? (request "version") "0.10.0")
+(check-equal? (request "version") "0.11.0")
 
 ;; check: a valid configuration yields no problems
 (check-equal? (request "check" (cons "path" (path->string example))) '())
@@ -47,7 +47,7 @@
 (define bad-config (make-temporary-file "casting-bad~a.rkt"))
 (with-output-to-file bad-config
   (lambda ()
-    (displayln "(ecu test (module Can (CanDevErrorDetect 5) (Nope #t)) (module Dcm) (module Dem (event e (dtc #x123456))) (module Fls) (module Fee (block b (size 8))) (module NvM (block b (length 8))))"))
+    (displayln "(ecu test (module Can (CanDevErrorDetect 5) (Nope #t)) (module Dcm) (module Dem (event e (dtc #x123456))) (module Fls) (module Fee (block b (size 8))) (module NvM (block b (length 8))) (module Crypto) (module SecOC))))"))
   #:exists 'replace)
 (define messages (map (lambda (p) (hash-ref p "message"))
                       (request "check" (cons "path" (path->string bad-config)))))
@@ -64,7 +64,7 @@
 (let ([dir (make-temporary-file "casting-out~a" 'directory)])
   (define written (request "generate" (cons "path" (path->string example))
                            (cons "out" (path->string dir))))
-  (check-equal? (map (lambda (f) (hash-ref f "module")) written) (quote ("Can" "CanIf" "CanTp" "PduR" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto")))
+  (check-equal? (map (lambda (f) (hash-ref f "module")) written) (quote ("Can" "CanIf" "CanTp" "PduR" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto" "SecOC")))
   (check-true (file-exists? (build-path dir "Can_Cfg.h")))
   (check-true (file-exists? (build-path dir "Dem_Cfg.c")))
   (delete-directory/files dir))
@@ -78,7 +78,7 @@
 (check-equal? (hash-ref doc "default") "NONE")
 
 (check-equal? (map (lambda (m) (hash-ref m "name")) (request "explain"))
-              (quote ("Can" "CanIf" "PduR" "CanTp" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto")))
+              (quote ("Can" "CanIf" "PduR" "CanTp" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto" "SecOC")))
 (check-equal? (app-error-code (refusal "explain" (cons "module" "Nope")))
               "unknown-module")
 (check-equal? (app-error-code (refusal "explain" (cons "module" "Can") (cons "parameter" "Nope")))
@@ -87,7 +87,7 @@
 ;; command line: JSON on stdout and the documented exit codes
 (let-values ([(code out) (run-cli "version")])
   (check-equal? code 0)
-  (check-equal? (string-trim out) "\"0.10.0\""))
+  (check-equal? (string-trim out) "\"0.11.0\""))
 
 (let-values ([(code out) (run-cli "check" (format "path=~a" example))])
   (check-equal? code 0)
