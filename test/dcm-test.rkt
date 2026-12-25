@@ -152,3 +152,10 @@
   (check-equal? (parameterize ([current-modules '(Dcm)]) (validate config)) '())
   (define written (parameterize ([current-modules '(Dcm)]) (generate-module (car (ecu-modules config)) dir)))
   (check-equal? (map (lambda (p) (string-append (path->string (file-name-from-path p)))) written) (list "Dcm_Cfg.h" "Dcm_Cfg.c")))
+
+;; The "modules" input of the operations: a comma-separated list, empty
+;; items ignored.
+(require "../casting/core.rkt")
+(check-equal? (selected-modules (hash "modules" "Dcm, Can")) '(Dcm Can))
+(check-equal? (selected-modules (hash "modules" "Dcm,")) '(Dcm))
+(check-false (selected-modules (hash)))
