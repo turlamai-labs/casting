@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1] - 2026-12-25
+
+### Fixed
+
+- 生成的 `CanTp_Cfg.c` 按 `CanTp_RxNPduType`、`CanTp_TxNPduType` 的字段顺序写 N-SDU：标识符、CAN 接口的 PDU、通道。此前通道和 PDU 两个字段互换，生成的表初始化的是错误的字段，传输出错或越界。
+- `casting version`、MCP 的版本号和包信息恢复一致（`version.rkt` 自 0.13.0 起停在 0.12.0）。
+
 ## [0.14.0] - 2026-12-25
 
 ### Added
