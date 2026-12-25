@@ -25,7 +25,7 @@
 (define version (findf (lambda (t) (string=? (tool-name t) "version")) tools))
 (define result ((tool-handler version) (hasheq)))
 (check-false (hash-ref result 'isError))
-(check-equal? (string->jsexpr (hash-ref (car (hash-ref result 'content)) 'text)) "0.6.1")
+(check-equal? (string->jsexpr (hash-ref (car (hash-ref result 'content)) 'text)) "0.6.2")
 
 ;; A failing tool returns the app-error as JSON.
 (define refused ((tool-handler check) (hasheq 'path "nowhere.rkt")))
