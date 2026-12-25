@@ -44,6 +44,33 @@
 (define (render-value p value)
   (render-type (parameter-type p) value))
 
+;; The C expression of a session or security mask: every name becomes
+;; the bit macro of the stack, `all` the complete mask.
+(define (render-mask kind value)
+  (define all (if (eq? kind 'session) "DCM_SESSION_MASK_ALL" "DCM_SECURITY_MASK_ALL"))
+  (define (bit v)
+    (define name (symbol->string v))
+    (if (eq? kind 'session)
+        (format "DCM_SESSION_BIT(DCM_SESSION_~a)" (string-upcase name))
+        (cond
+          [(eq? v 'locked) "DCM_SECURITY_MASK_LOCKED"]
+          [(string-prefix? name "level-")
+           (format "DCM_SECURITY_BIT(~aU)" (substring name 6))]
+          [else (error 'casting "unknown security level ~a" v)])))
+  (if (memq 'all value) all (string-join (map bit value) " | ")))
+
+;; The name of the byte array of one buffer field of one instance.
+(define (buffer-name t i f)
+  (format "~a_~a" (table-c-array t)
+          (string-upcase (string-replace (symbol->string (instance-name i)) "-" "_"))))
+
+;; The size of the byte array of one buffer field: the configured value of
+;; the integer field it refers to.
+(define (buffer-size i f)
+  (define size-field (second (field-type f)))
+  (define entry (assq size-field (instance-fields i)))
+  (if entry (cdr entry) 1))
+
 ;; The value of one parameter: the configured one or the default.
 (define (value-of s m p)
   (define entry (findf (lambda (e) (eq? (car e) (parameter-name p))) (module-config-values m)))
@@ -72,6 +99,8 @@
        [(not value) "0U"]
        [referenced (instance-macro (table-of s target) referenced)]
        [else "0U"])]
+    [(list 'buffer _) (buffer-name (table-of s (instance-table i)) i f)]
+    [(list 'mask kind) (render-mask kind value)]
     [else (render-type (field-type f) value)]))
 
 ;; ------------------------------------------------------------ header
@@ -136,7 +165,15 @@
 (define (render-table m t)
   (define s (schema-of (module-config-name m)))
   (define entries (instances-of m (table-name t)))
+  (define buffers (filter (lambda (f) (eq? (first (field-type f)) 'buffer)) (table-fields t)))
   (append
+   (if (null? buffers)
+       '()
+       (append
+        (list "/* Byte arrays of the instances, one per buffer field. */")
+        (for*/list ([i (in-list entries)] [f (in-list buffers)])
+          (format "static uint8 ~a[~aU];" (buffer-name t i f) (buffer-size i f)))
+        (list "")))
    (list (format "/* ~a */" (table-doc t))
          (format "const ~a ~a[~a] =" (table-c-type t) (table-c-array t) (table-count-macro t))
          "{")
@@ -157,6 +194,10 @@
   (define r (schema-root s))
   (if (not r) '()
       (append
+       (for/list ([f (in-list (root-fields r))]
+                 #:when (eq? (first (root-field-spec f)) 'buffer))
+         (define p (second (root-field-spec f)))
+         (format "static uint8 ~a[~a];" (format "~aStorage" (root-field-c f)) (macro-name (parameter-of s p))))
        (list "/* Top level configuration. */"
              (format "const ~a ~a =" (root-c-type r) (root-c-name r))
              "{")
@@ -165,11 +206,16 @@
          (commented (match spec
                       [(list 'scalar p) (render-value (parameter-of s p) (value-of s m (parameter-of s p)))]
                       [(list 'count t) (table-count-macro (table-of s t))]
-                      [(list 'table t) (table-c-array (table-of s t))])
+                      [(list 'table t)
+                       (if (null? (instances-of m (table-name (table-of s t))))
+                           "0"
+                           (table-c-array (table-of s t)))]
+                      [(list 'buffer p) (format "~aStorage" (root-field-c f))])
                     (match (car spec)
                       ['scalar (cadr spec)]
                       ['count (format "~a (count)" (cadr spec))]
-                      ['table (format "~a (array)" (cadr spec))])))
+                      ['table (format "~a (array)" (cadr spec))]
+                      ['buffer (format "~a (array)" (cadr spec))])))
        (list "};"))))
 
 ;; The text of <Module>_Cfg.c for one module section.
@@ -183,7 +229,9 @@
            (format "#include \"~a_Cfg.h\"" base)
            "")
      (append-map (lambda (t) (append (render-table m t) (list "")))
-                  (filter table-c-array (schema-tables s)))
+                  (filter (lambda (t) (and (table-c-array t)
+                                            (not (null? (instances-of m (table-name t))))))
+                          (schema-tables s)))
      (render-root m)))
   (string-append (string-join lines "\n") "\n"))
 

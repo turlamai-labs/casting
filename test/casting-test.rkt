@@ -34,7 +34,11 @@
                                    (list (instance 'route 'x '((source . canif-rx) (src-pdu . 0)
                                                               (dest-pdu . 0) (dest-module . cantp)))))
                    (module-config 'CanTp '() '())
-                   (module-config 'Dcm '() (list (instance 'rx-pdu 'request '()) (instance 'tx-pdu 'response '())))
+                   (module-config 'Dcm '()
+                                   (list (instance 'rx-pdu 'request '()) (instance 'tx-pdu 'response '())
+                                         (instance 'protocol-row 'p '((rx-pdu . request) (tx-pdu . response)))
+                                         (instance 'session 's '((id . 1)))
+                                         (instance 'service 't '((sid . #x3E) (handler . Dcm_DspTesterPresent)))))
                    (module-config 'Dem '() '())) (make-hash)))
 
 
