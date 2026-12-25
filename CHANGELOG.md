@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.14.0] - 2026-12-25
+
+### Added
+
+- Dcm 的身份认证参数（0x29）：`DcmAuthCaKeyId`（信任锚所在的 Crypto 密钥槽）、`DcmAuthTesterKeyId`（测试者公钥导入的槽）、`DcmAuthLevel`（所有权证明授予的安全等级，0 关闭），写入 `Dcm_Configuration`。
+
 ## [0.13.0] - 2026-12-25
 
 ### Added

@@ -66,13 +66,16 @@
 ;; A complete set of instances is valid; security and did tables may be empty.
 ;; The download protection parameters: the enum becomes its macro, the
 ;; lengths stay integers, a CMAC length outside 1..16 is a problem.
-(let-values ([(section problems) (dcm (append valid-entries '((DcmDownloadProtection cmac) (DcmDownloadMacLength 12) (DcmDownloadKeyId 3))))])
+(let-values ([(section problems) (dcm (append valid-entries '((DcmDownloadProtection cmac) (DcmDownloadMacLength 12) (DcmDownloadKeyId 3) (DcmAuthCaKeyId 1) (DcmAuthTesterKeyId 5) (DcmAuthLevel 1))))])
   (check-equal? problems '())
   (define values (module-config-values section))
   (check-equal? (cdr (assq 'DcmDownloadProtection values)) 'cmac)
   (check-equal? (cdr (assq 'DcmDownloadMacLength values)) 12)
-  (check-equal? (cdr (assq 'DcmDownloadKeyId values)) 3))
+  (check-equal? (cdr (assq 'DcmDownloadKeyId values)) 3)
+  (check-equal? (cdr (assq 'DcmAuthTesterKeyId values)) 5)
+  (check-equal? (cdr (assq 'DcmAuthLevel values)) 1))
 (check-not-false (member "Dcm: expected an integer in [1, 16], got 0" (messages-of (append valid-entries '((DcmDownloadMacLength 0))))))
+(check-not-false (member "Dcm: expected an integer in [0, 7], got 9" (messages-of (append valid-entries '((DcmAuthLevel 9))))))
 (check-not-false (member "Dcm: expected one of (none cmac signature), got fog" (messages-of (append valid-entries '((DcmDownloadProtection fog))))))
 (check-equal? (messages-of valid-entries) '())
 (check-equal? (messages-of (filter (lambda (e) (not (memq (car e) '(security did)))) valid-entries)) '())
