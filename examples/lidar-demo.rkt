@@ -58,6 +58,8 @@
     (route answer-sent (source cantp-tx) (src-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-module dcm))
     (route answer-request (source dcm-tx) (src-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp)))
   (module Dcm
+    ;; Declarations of the diagnostic callbacks named below.
+    (header "Diag_Cbk.h")
     (DcmMainFunctionPeriodMs 10)
     (DcmS3ServerMs 5000)
     (DcmSecurityAttemptsMax 3)

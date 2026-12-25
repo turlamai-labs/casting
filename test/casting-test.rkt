@@ -28,18 +28,18 @@
     (list (instance 'controller 'c '())
           (instance 'tx-pdu 't '((controller . c) (hth . CAN_HTH_H) (can-id . #x7E8)))
           (instance 'rx-pdu 'r '((controller . c) (hrh . CAN_HRH_R) (can-id . #x7E1)))))
-  (ecu 'test (list (module-config 'Can entries objects)
-                   (module-config 'CanIf '() frames)
-                   (module-config 'PduR '()
+  (ecu 'test (list (make-module-config 'Can entries objects)
+                   (make-module-config 'CanIf '() frames)
+                   (make-module-config 'PduR '()
                                    (list (instance 'route 'x '((source . canif-rx) (src-pdu . 0)
                                                               (dest-pdu . 0) (dest-module . cantp)))))
-                   (module-config 'CanTp '() '())
-                   (module-config 'Dcm '()
+                   (make-module-config 'CanTp '() '())
+                   (make-module-config 'Dcm '()
                                    (list (instance 'rx-pdu 'request '()) (instance 'tx-pdu 'response '())
                                          (instance 'protocol-row 'p '((rx-pdu . request) (tx-pdu . response)))
                                          (instance 'session 's '((id . 1)))
                                          (instance 'service 't '((sid . #x3E) (handler . Dcm_DspTesterPresent)))))
-                   (module-config 'Dem '() '())) (make-hash)))
+                   (make-module-config 'Dem '() '())) (make-hash)))
 
 
 ;; Reading and validating the example configuration.
@@ -75,7 +75,7 @@
 ;; Generated header: configured value, default value and enum macro.
 (with-temp-directory
  (lambda ()
-   (define m (module-config 'Can (list (cons 'CanDevErrorDetect #t) (cons 'CanMultiCore 'MAIN_CORE)) '()))
+   (define m (make-module-config 'Can (list (cons 'CanDevErrorDetect #t) (cons 'CanMultiCore 'MAIN_CORE)) '()))
    (define written (generate-module m (current-directory)))
    (check-equal? (length written) 2)
    (define header (file->string (build-path "Can_Cfg.h")))

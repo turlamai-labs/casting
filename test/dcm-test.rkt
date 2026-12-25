@@ -6,6 +6,8 @@
 
 (require rackunit
          racket/file
+         racket/path
+         racket/pretty
          racket/runtime-path
          racket/string
          "../casting/config.rkt"
@@ -120,3 +122,33 @@
 (check-false (string-contains? without-optional "DcmSecurityLevels["))
 (check-false (string-contains? without-optional "DcmDids["))
 (check-true (regexp-match? #px"0,\\s+/\\* security \\(array\\) \\*/" without-optional))
+
+;; A section may name headers the generated source includes, for the
+;; declarations of the callbacks; each one is written once, after the
+;; configuration header.
+(let-values ([(section problems) (dcm (append (list '(header "Diag_Cbk.h") '(header "Diag_Services.h")) valid-entries))])
+  (check-equal? problems '())
+  (check-equal? (module-config-headers section) '("Diag_Cbk.h" "Diag_Services.h"))
+  (define dir (make-temporary-file "casting~a" 'directory))
+  (define written (generate-module section dir))
+  (define source (file->string (cadr written)))
+  (delete-directory/files dir)
+  (check-true (string-contains? source "#include \"Dcm_Cfg.h\"\n#include \"Diag_Cbk.h\"\n#include \"Diag_Services.h\"\n")))
+(check-not-false (member "Dcm: header \"Diag.c\" is not a C header file name"
+                        (messages-of (append (list '(header "Diag.c")) valid-entries))))
+(check-not-false (member "Dcm: header Diag_Cbk.h is given more than once"
+                        (messages-of (append (list '(header "Diag_Cbk.h") '(header "Diag_Cbk.h")) valid-entries))))
+
+;; A check or a generation limited to some modules: the other sections are
+;; neither checked nor reported as missing, and only the wanted files are
+;; written.
+(let ()
+  (define dir (make-temporary-file "casting~a" 'directory))
+  (define path (build-path dir "only-dcm.rkt"))
+  (with-output-to-file path #:exists 'replace
+    (lambda () (pretty-write `(ecu only-dcm (module Dcm ,@valid-entries)))))
+  (define config (read-config path))
+  (check-not-false (member "Can: module Can is missing from the configuration" (validate config)))
+  (check-equal? (parameterize ([current-modules '(Dcm)]) (validate config)) '())
+  (define written (parameterize ([current-modules '(Dcm)]) (generate-module (car (ecu-modules config)) dir)))
+  (check-equal? (map (lambda (p) (string-append (path->string (file-name-from-path p)))) written) (list "Dcm_Cfg.h" "Dcm_Cfg.c")))
