@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.13.0] - 2026-12-25
+
+### Added
+
+- Dcm 的下载保护参数：`DcmDownloadProtection`（`none`、`cmac` 或 `signature`，生成 `DCM_DOWNLOAD_PROTECTION_*`）、`DcmDownloadMacLength`（1..16，默认 8）和 `DcmDownloadKeyId`（Crypto 密钥槽，默认 0），写入 `Dcm_Configuration`，供 chassis 的 0x34/0x36/0x37 校验每个下载块。
+
 ## [0.12.0] - 2026-12-25
 
 ### Added
