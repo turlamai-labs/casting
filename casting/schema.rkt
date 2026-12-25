@@ -522,7 +522,16 @@
     (integer-parameter 'DcmTxBufferSize "DCM_TX_BUFFER_SIZE" 32 3 4095
                        "Capacity of the buffer for one response in bytes.")
     (boolean-parameter 'DcmVersionInfoApi "DCM_VERSION_INFO_API" #f
-                       "Provide Dcm_GetVersionInfo."))
+                       "Provide Dcm_GetVersionInfo.")
+    (enum-parameter 'DcmDownloadProtection "DCM_DOWNLOAD_PROTECTION" 'none
+                    "Protection of every block of a download (0x36): none, a truncated AES-CMAC or an ECDSA signature, checked with the key DcmDownloadKeyId."
+                    '("DCM_DOWNLOAD_PROTECTION_NONE" none)
+                    '("DCM_DOWNLOAD_PROTECTION_CMAC" cmac)
+                    '("DCM_DOWNLOAD_PROTECTION_SIGNATURE" signature))
+    (integer-parameter 'DcmDownloadMacLength "DCM_DOWNLOAD_MAC_LENGTH" 8 1 16
+                       "Bytes of the AES-CMAC compared with every block, when the protection is cmac.")
+    (integer-parameter 'DcmDownloadKeyId "DCM_DOWNLOAD_KEY_ID" 0 0 255
+                       "Crypto key slot that verifies the blocks of a download."))
    #:tables
    (list
     (table 'rx-pdu #f #f "DCM_RX_SDU" "DCM_RX_SDU_COUNT" '() #f
@@ -619,6 +628,9 @@
                (root-field "DcmS3ServerMs" '(scalar DcmS3ServerMs))
                (root-field "DcmTxBuffer" '(buffer DcmTxBufferSize))
                (root-field "DcmTxBufferSize" '(scalar DcmTxBufferSize))
+               (root-field "DcmDownloadProtection" '(scalar DcmDownloadProtection))
+               (root-field "DcmDownloadMacLength" '(scalar DcmDownloadMacLength))
+               (root-field "DcmDownloadKeyId" '(scalar DcmDownloadKeyId))
                (root-field "DcmProtocolRows" '(table protocol-row))
                (root-field "DcmSessionRows" '(table session))
                (root-field "DcmSecurityRows" '(table security))

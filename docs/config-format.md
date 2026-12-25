@@ -34,7 +34,7 @@
 | 引用 | 同一模块里某个表实例的名字，或该实例生成的宏（跨模块引用） | 该实例的宏，如 `CANTP_TX_SDU_DIAG_RESPONSE` |
 | 序号 | 不写 | 该实例在表里的位置，如 `(0U)` |
 
-Dcm 的 `rx-pdu`、`tx-pdu` 是只给标识符的表：实例只有名字，没有字段，生成 `DCM_RX_SDU_<名字>`、`DCM_TX_SDU_<名字>` 和对应的 `_COUNT` 宏，供 PduR 和应用引用。诊断管理器自己的配置是 `protocol-row`（接收 PDU、发送 PDU、是否功能寻址、接收缓冲区长度）、`session`（ISO 14229 会话号、P2、P2*）、`security`（等级、种子长度、取种子与比密钥的 C 函数）、`did`（编号、可读的会话与安全等级、读数据的 C 函数；`write-sessions`、`write-security`、`write` 是写数据与输入输出控制用的权利和 C 函数，省略 `write` 时是只读数据）和 `service`（服务号、允许的会话与安全等级、最短请求长度、子功能抑制位、处理函数）；生成 `Dcm_Configuration`，缓冲区数组由工具放在协议行表和根结构之前。会话掩码写 `default`、`programming`、`extended`、`all` 的列表，安全掩码写 `locked`、`level-<n>`、`all` 的列表，生成 `DCM_SESSION_BIT`、`DCM_SECURITY_BIT` 的按位或。`security` 和 `did` 可以为空，其余四张表至少要有一个实例。
+Dcm 的 `rx-pdu`、`tx-pdu` 是只给标识符的表：实例只有名字，没有字段，生成 `DCM_RX_SDU_<名字>`、`DCM_TX_SDU_<名字>` 和对应的 `_COUNT` 宏，供 PduR 和应用引用。诊断管理器自己的配置是 `protocol-row`（接收 PDU、发送 PDU、是否功能寻址、接收缓冲区长度）、`session`（ISO 14229 会话号、P2、P2*）、`security`（等级、种子长度、取种子与比密钥的 C 函数）、`did`（编号、可读的会话与安全等级、读数据的 C 函数；`write-sessions`、`write-security`、`write` 是写数据与输入输出控制用的权利和 C 函数，省略 `write` 时是只读数据）和 `service`（服务号、允许的会话与安全等级、最短请求长度、子功能抑制位、处理函数）；生成 `Dcm_Configuration`，缓冲区数组由工具放在协议行表和根结构之前。下载（0x34/0x36/0x37）的块保护由三个参数配置：`DcmDownloadProtection`（`none`、`cmac` 或 `signature`：每个 0x36 块的末尾带截断的 AES-CMAC，或对 SHA-256(地址‖数据) 的 ECDSA P-256 签名）、`DcmDownloadMacLength`（CMAC 比较的字节数，1..16）和 `DcmDownloadKeyId`（校验用的 Crypto 密钥槽）。会话掩码写 `default`、`programming`、`extended`、`all` 的列表，安全掩码写 `locked`、`level-<n>`、`all` 的列表，生成 `DCM_SESSION_BIT`、`DCM_SECURITY_BIT` 的按位或。`security` 和 `did` 可以为空，其余四张表至少要有一个实例。
 
 注意布尔值是 `#t` / `#f`，不是 `true` / `false`。
 
