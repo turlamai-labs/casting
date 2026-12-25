@@ -530,6 +530,12 @@
                     '("DCM_DOWNLOAD_PROTECTION_SIGNATURE" signature))
     (integer-parameter 'DcmDownloadMacLength "DCM_DOWNLOAD_MAC_LENGTH" 8 1 16
                        "Bytes of the AES-CMAC compared with every block, when the protection is cmac.")
+    (integer-parameter 'DcmAuthCaKeyId "DCM_AUTH_CA_KEY_ID" 0 0 255
+                       "Crypto key slot with the trust anchor that signs tester certificates for 0x29.")
+    (integer-parameter 'DcmAuthTesterKeyId "DCM_AUTH_TESTER_KEY_ID" 0 0 255
+                       "Crypto key slot the certified tester key of 0x29 is imported into; must differ from DcmAuthCaKeyId.")
+    (integer-parameter 'DcmAuthLevel "DCM_AUTH_LEVEL" 0 0 7
+                       "Security level a proof of ownership (0x29) grants; 0 disables the service.")
     (integer-parameter 'DcmDownloadKeyId "DCM_DOWNLOAD_KEY_ID" 0 0 255
                        "Crypto key slot that verifies the blocks of a download."))
    #:tables
@@ -631,6 +637,9 @@
                (root-field "DcmDownloadProtection" '(scalar DcmDownloadProtection))
                (root-field "DcmDownloadMacLength" '(scalar DcmDownloadMacLength))
                (root-field "DcmDownloadKeyId" '(scalar DcmDownloadKeyId))
+               (root-field "DcmAuthCaKeyId" '(scalar DcmAuthCaKeyId))
+               (root-field "DcmAuthTesterKeyId" '(scalar DcmAuthTesterKeyId))
+               (root-field "DcmAuthLevel" '(scalar DcmAuthLevel))
                (root-field "DcmProtocolRows" '(table protocol-row))
                (root-field "DcmSessionRows" '(table session))
                (root-field "DcmSecurityRows" '(table security))
