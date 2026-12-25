@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 许可改为 Apache-2.0：`LICENSE` 为许可全文，`info.rkt` 声明许可，README 的许可说明同步修改。
+
 ### Added
 
 - `PduR` 路由表接受 DoIP：`source` 新增 `doip-rx`、`doip-tx`（`PDUR_SOURCE_DOIP_RX`、`PDUR_SOURCE_DOIP_TX`），`dest-module` 新增 `doip`（`PDUR_DEST_DOIP`），供 chassis 的 DoIP 在 `Dcm` 与 `SoAd` 之间路由诊断报文。

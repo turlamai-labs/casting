@@ -1,10 +1,10 @@
 # Casting
 
-私有的 `chassis` 基础软件栈配置工具，Racket 实现。读取一份 ECU 配置文件，按各模块的参数模式校验，然后生成栈编译时使用的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
+开源的 `chassis` 基础软件栈配置工具，Racket 实现。读取一份 ECU 配置文件，按各模块的参数模式校验，然后生成栈编译时使用的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
 
 **当前状态：阶段 1。** 支持各模块的标量参数和 Can、CanIf、PduR、CanTp、Dcm（协议行、会话、安全等级、DID、服务）的表；Dem 与 Com 的表在后续阶段。现在还没有达到可用程度。
 
-本仓库为专有软件，版权归 Ren Ji (ren.ji) 所有，保留所有权利。访问本仓库不构成任何许可，详见 `LICENSE.txt`。
+本仓库按 Apache License 2.0 授权，见 `LICENSE`。可在该许可条款下使用、修改和分发本软件；软件不提供任何担保。
 
 ## 用法
 
