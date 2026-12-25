@@ -2,7 +2,7 @@
 
 Private, proprietary configuration tool for the `chassis` base software stack, written in Racket. It reads one ECU configuration file, validates it against the parameter schema of every module and generates the `<Module>_Cfg.h` and `<Module>_Cfg.c` files that the stack compiles.
 
-**Status: stage 1.** Scalar module parameters and the tables of Can (controllers, transmit and receive objects), CanIf (controllers, transmit and receive PDUs), PduR (routes), CanTp (channels, receive and transmit N-SDUs) and Dcm (protocol rows, sessions, security levels, data identifiers, services) are supported; Dem and Com tables follow. Nothing is production ready yet.
+**Status: stage 1.** Scalar module parameters and the tables of Can (controllers, transmit and receive objects), CanIf (controllers, transmit and receive PDUs), PduR (routes), CanTp (channels, receive and transmit N-SDUs) Dcm (protocol rows, sessions, security levels, data identifiers, services) and Dem (events) are supported; Com tables follow. Nothing is production ready yet.
 
 This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
 
