@@ -39,9 +39,9 @@ jobs:
       - name: Check out chassis
         uses: actions/checkout@v4
         with:
-          repository: turlamai/chassis
+          repository: turlamai-labs/chassis
           ref: main
-          token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
+          token: ${{ secrets.CROSS_REPO_READ_TOKEN || github.token }}
           path: chassis
           persist-credentials: false
       - uses: Bogdanp/setup-racket@v1.16

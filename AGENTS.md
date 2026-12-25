@@ -6,7 +6,7 @@
 
 ## 定位
 
-`chassis` 基础软件栈（`turlamai/chassis`，开源，C）的配置工具，Racket 实现：读取一份 ECU 配置，按各模块的参数模式校验，生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。不解决 ARXML 导入导出、通信矩阵数据库管理；这些在路线里按需再加。使用者是配置 chassis 的工程师和替他们干活的 agent。
+`chassis` 基础软件栈（`turlamai-labs/chassis`，开源，C）的配置工具，Racket 实现：读取一份 ECU 配置，按各模块的参数模式校验，生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。不解决 ARXML 导入导出、通信矩阵数据库管理；这些在路线里按需再加。使用者是配置 chassis 的工程师和替他们干活的 agent。
 
 ## 平台与入口
 
