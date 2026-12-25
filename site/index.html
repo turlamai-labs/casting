@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-kit-id="casting">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Casting — 车规基础软件栈的配置工具（Racket）</title>
+    <meta name="description" content="Casting 是开源的 ECU 配置工具：读取一份文本配置，按每个模块的参数模式校验，生成 Chassis 基础软件栈使用的 C 配置文件；提供命令行与 MCP 接口，命令输出 JSON。">
+    <link rel="canonical" href="https://casting.jrtx.site/">
+    <meta name="theme-color" content="#D97757">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Casting">
+    <meta property="og:title" content="Casting — 车规基础软件栈的配置工具">
+    <meta property="og:description" content="读取一份文本配置，生成可读的 C 配置文件；命令行与 MCP 接口，输出 JSON。Racket 实现，Apache-2.0。">
+    <meta property="og:url" content="https://casting.jrtx.site/">
+    <meta name="twitter:card" content="summary">
+
+    <script>
+        (function () {
+            var t;
+            try { t = localStorage.getItem('casting-theme'); } catch (e) { }
+            if (t !== 'dark' && t !== 'light') {
+                t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            document.documentElement.dataset.theme = t;
+        })();
+    </script>
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23D97757'/%3E%3Cpath d='M6 8h12M6 12h12M6 16h7' stroke='%23fff' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="family.css">
+    <link rel="stylesheet" href="site.css">
+    <link rel="preload" href="fonts/newsreader-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="family.js" defer></script>
+</head>
+
+<body>
+    <header class="kit-nav">
+        <div class="kit-container kit-nav-inner">
+            <a class="kit-brand" href="/">
+                <svg class="kit-brand-mark" viewBox="0 0 24 24" fill="var(--kit-accent)"><rect width="24" height="24" rx="6" /></svg>
+                <span data-i18n="nav.brand">Casting</span>
+            </a>
+            <nav class="kit-nav-links">
+                <a href="#operations" data-i18n="nav.operations">操作</a>
+                <a href="#agents" data-i18n="nav.agents">给人和 agent</a>
+                <a href="#status" data-i18n="nav.status">当前状态</a>
+                <a href="#start" data-i18n="nav.start">开始使用</a>
+                <a href="https://github.com/turlamai-labs/casting" data-i18n="nav.github">GitHub</a>
+            </nav>
+            <div class="kit-nav-actions">
+                <div class="kit-lang">
+                    <button class="kit-lang-btn" type="button" aria-haspopup="true" aria-expanded="false">
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.2" /><path d="M1.8 8h12.4M8 1.8c-4.6 4-4.6 8.4 0 12.4 4.6-4 4.6-8.4 0-12.4z" /></svg>
+                        <span class="kit-lang-current">简体中文</span>
+                    </button>
+                    <ul class="kit-lang-menu">
+                        <li><button type="button" data-kit-lang="zh">简体中文</button></li>
+                        <li><button type="button" data-kit-lang="en">English</button></li>
+                    </ul>
+                </div>
+                <button class="kit-icon-btn kit-theme-toggle" type="button" aria-pressed="false" aria-label="Theme">
+                    <svg class="kit-icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="4" /><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6L16 16M16 4l-1.4 1.4M5.4 14.6L4 16" /></svg>
+                    <svg class="kit-icon-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z" /></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="kit-hero">
+            <div class="kit-container">
+                <span class="kit-eyebrow" data-i18n="hero.eyebrow">ECU 配置工具 · Racket · Apache-2.0</span>
+                <h1><span data-i18n="hero.h1a">一份文本配置，生成</span> <span class="kit-accent-word" data-i18n="hero.h1b">读得懂的 C 配置文件。</span></h1>
+                <p class="kit-lead" data-i18n="hero.lead">Casting 是 Chassis 车规基础软件栈的配套工具：读取一份 ECU 配置，按每个模块的参数模式校验，生成各模块编译时使用的配置头文件和源文件。命令行、Racket 接口和 MCP 工具调用的是同一张操作表，输出都是 JSON，工程师和 agent 用起来没有差别。</p>
+                <div class="kit-btn-row">
+                    <a class="kit-btn kit-btn--primary" href="https://github.com/turlamai-labs/casting">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4.5L2.5 10 7 15.5M13 4.5l4.5 5.5-4.5 5.5" /></svg>
+                        <span data-i18n="hero.cta-primary">在 GitHub 查看源码</span>
+                    </a>
+                    <a class="kit-btn kit-btn--secondary" href="#start" data-i18n="hero.cta-secondary">安装并生成第一份配置</a>
+                </div>
+                <p class="kit-hero-meta"><span class="kit-badge" data-i18n="hero.badge">阶段 1 · 12 个模块的配置表已支持 · 尚未达到量产要求</span></p>
+            </div>
+        </section>
+
+        <section class="kit-section kit-section--tight" aria-labelledby="story-title">
+            <div class="kit-container kit-story">
+                <div>
+                    <h2 class="kit-h2" id="story-title" data-i18n="story.title">校验、生成、修改、比较，每个命令只做一件事并输出 JSON。</h2>
+                    <p class="kit-lead" data-i18n="story.lead">退出码明确：成功为 0，操作失败为 1，命令行本身写错为 2。每个问题都带行号、列号和最接近的合法名称，agent 不读模式文件也能修好配置。</p>
+                    <dl class="kit-facts">
+                        <dt data-i18n="story.fact.language">语言</dt>
+                        <dd>Racket</dd>
+                        <dt data-i18n="story.fact.deps">依赖</dt>
+                        <dd data-i18n="story.fact.deps.v">keel（操作表与 JSON）、mcp-stdio</dd>
+                        <dt data-i18n="story.fact.license">许可</dt>
+                        <dd>Apache-2.0</dd>
+                        <dt data-i18n="story.fact.output">输出</dt>
+                        <dd data-i18n="story.fact.output.v">按手写代码标准排版的 C 文件</dd>
+                    </dl>
+                </div>
+                <figure class="kit-showcase">
+                    <div class="kit-showcase-media kit-term">
+                        <pre><code>racket casting-cli.rkt check path=examples/lidar-demo.rkt
+racket casting-cli.rkt generate path=examples/lidar-demo.rkt out=config/generated
+racket casting-cli.rkt explain module=CanTp
+racket casting-cli.rkt set path=examples/lidar-demo.rkt module=CanTp \
+  table=channel instance=diag field=stmin value=20
+racket casting-cli.rkt diff path=examples/lidar-demo.rkt other=examples/other.rkt</code></pre>
+                    </div>
+                    <figcaption data-i18n="story.caption">校验、生成、查询、修改和比较配置的命令。</figcaption>
+                </figure>
+            </div>
+        </section>
+
+        <section class="kit-section" id="operations">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="operations.kicker">操作</span>
+                <h2 class="kit-h2" data-i18n="operations.title">六个操作，覆盖配置的一生。</h2>
+                <div class="kit-grid kit-grid--3" style="margin-top: 44px;">
+                    <div class="kit-card">
+                        <h3 data-i18n="operations.o1.title">check 与 explain</h3>
+                        <p data-i18n="operations.o1.body">check 列出全部问题，explain 给出每个参数和表字段的宏、类型、默认值、范围和含义，它本身就是模式文件的可读版本。</p>
+                    </div>
+                    <div class="kit-card">
+                        <h3 data-i18n="operations.o2.title">generate</h3>
+                        <p data-i18n="operations.o2.body">生成各模块的配置头文件和源文件。命名和结构对应 AUTOSAR 的配置，注释齐全，可以直接进入代码审查。</p>
+                    </div>
+                    <div class="kit-card">
+                        <h3 data-i18n="operations.o3.title">set 与 diff</h3>
+                        <p data-i18n="operations.o3.body">set 只改动一个条目的字符，保留注释和排版，写入前先校验；diff 给出两份配置之间新增、删除和变化的条目。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="kit-section kit-section--alt" id="agents">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="agents.kicker">给人和 agent</span>
+                <h2 class="kit-h2" data-i18n="agents.title">同一张操作表，命令行、Racket 和 MCP 都能调用。</h2>
+                <p class="kit-lead" data-i18n="agents.lead">每个操作都声明输入、输出和权限（读或写）。--help 把整张表以 JSON 输出；casting-mcp.rkt 通过 stdio 把同样的操作提供给 MCP 客户端；Racket 程序调用 casting/core.rkt 的 call-operation。图形界面将复用这张表，不会另做一套逻辑。</p>
+            </div>
+        </section>
+
+        <section class="kit-section" id="status">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="status.kicker">当前状态</span>
+                <h2 class="kit-h2" data-i18n="status.title">已能支撑 Chassis 的主机测试配置，更多模块陆续加入。</h2>
+                <div class="kit-grid kit-grid--3" style="margin-top: 44px;">
+                    <div class="kit-card">
+                        <h3 data-i18n="status.s1.title">已支持</h3>
+                        <p data-i18n="status.s1.body">Can、CanIf、CanTp、PduR、Dcm、Dem、Fls、Fee、NvM、Crypto、SecOC、IdsM 的标量参数和配置表；Chassis 的单元测试使用它生成的配置文件。</p>
+                    </div>
+                    <div class="kit-card">
+                        <h3 data-i18n="status.s2.title">进行中</h3>
+                        <p data-i18n="status.s2.body">Com 的配置表随后跟上，之后是 Chassis 新增模块的配置表。</p>
+                    </div>
+                    <div class="kit-card">
+                        <h3 data-i18n="status.s3.title">不在范围内</h3>
+                        <p data-i18n="status.s3.body">目前没有任何部分达到量产要求；每个模块的状态在路线里逐项列出。</p>
+                    </div>
+                </div>
+                <p class="kit-text-3" style="margin-top: 28px;"><a href="https://github.com/turlamai-labs/chassis" data-i18n="status.link">了解它配置的软件栈 Chassis →</a></p>
+            </div>
+        </section>
+
+        <section class="kit-section kit-section--alt" id="start">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="start.kicker">开始使用</span>
+                <h2 class="kit-h2" data-i18n="start.title">三步上手。</h2>
+                <div class="kit-steps" style="margin-top: 44px;">
+                    <div class="kit-step">
+                        <h3 data-i18n="start.s1.title">安装</h3>
+                        <p data-i18n="start.s1.body">需要 Racket。克隆仓库后用 raco pkg install --link 安装该目录，得到 casting 命令；也可以直接运行 casting-cli.rkt。</p>
+                    </div>
+                    <div class="kit-step">
+                        <h3 data-i18n="start.s2.title">试一遍</h3>
+                        <p data-i18n="start.s2.body">对 examples/lidar-demo.rkt 运行 check 和 generate，再看 docs/config-format.md 了解配置文件格式和命令行。</p>
+                    </div>
+                    <div class="kit-step">
+                        <h3 data-i18n="start.s3.title">接到你的项目</h3>
+                        <p data-i18n="start.s3.body">从示例配置出发写项目配置，把生成的文件放进构建，并在 CI 里重新生成后比对。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="kit-footer">
+        <div class="kit-container">
+            <div class="kit-footer-grid">
+                <div>
+                    <a class="kit-brand" href="/">
+                        <svg class="kit-brand-mark" viewBox="0 0 24 24" fill="var(--kit-accent)"><rect width="24" height="24" rx="6" /></svg>
+                        <span data-i18n="nav.brand">Casting</span>
+                    </a>
+                    <p class="kit-footer-tagline" data-i18n="footer.tagline">从一份文本配置生成可读的 C 配置文件。</p>
+                </div>
+                <div>
+                    <h4 data-i18n="footer.product">产品</h4>
+                    <ul>
+                        <li><a href="#operations" data-i18n="nav.operations">操作</a></li>
+                        <li><a href="#status" data-i18n="nav.status">当前状态</a></li>
+                        <li><a href="https://github.com/turlamai-labs/casting/blob/main/docs/config-format.md" data-i18n="footer.format">配置格式</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 data-i18n="footer.family">家族</h4>
+                    <ul>
+                        <li><a href="https://jrtx.site/" data-i18n="footer.portal">全部产品</a></li>
+                        <li><a href="https://github.com/turlamai-labs/chassis">Chassis</a></li>
+                        <li><a href="https://github.com/turlamai-labs/powertrain">powertrain</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 data-i18n="footer.legal">条款</h4>
+                    <ul>
+                        <li><a href="https://github.com/turlamai-labs/casting/blob/main/LICENSE" data-i18n="footer.license">许可协议</a></li>
+                        <li><a href="https://github.com/turlamai-labs/casting" data-i18n="nav.github">GitHub</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="kit-footer-bottom">
+                <span data-i18n="footer.copyright">© 2026 TurLamAI · 图兰智</span>
+                <span class="kit-mono">site-kit v1.2.0</span>
+            </div>
+        </div>
+    </footer>
+
+    <script type="application/json" id="kit-i18n">{
+  "zh": {
+    "nav.brand": "Casting",
+    "nav.operations": "操作",
+    "nav.agents": "给人和 agent",
+    "nav.status": "当前状态",
+    "nav.start": "开始使用",
+    "nav.github": "GitHub",
+    "hero.eyebrow": "ECU 配置工具 · Racket · Apache-2.0",
+    "hero.h1a": "一份文本配置，生成",
+    "hero.h1b": "读得懂的 C 配置文件。",
+    "hero.lead": "Casting 是 Chassis 车规基础软件栈的配套工具：读取一份 ECU 配置，按每个模块的参数模式校验，生成各模块编译时使用的配置头文件和源文件。命令行、Racket 接口和 MCP 工具调用的是同一张操作表，输出都是 JSON，工程师和 agent 用起来没有差别。",
+    "hero.cta-primary": "在 GitHub 查看源码",
+    "hero.cta-secondary": "安装并生成第一份配置",
+    "hero.badge": "阶段 1 · 12 个模块的配置表已支持 · 尚未达到量产要求",
+    "story.title": "校验、生成、修改、比较，每个命令只做一件事并输出 JSON。",
+    "story.lead": "退出码明确：成功为 0，操作失败为 1，命令行本身写错为 2。每个问题都带行号、列号和最接近的合法名称，agent 不读模式文件也能修好配置。",
+    "story.caption": "校验、生成、查询、修改和比较配置的命令。",
+    "story.fact.language": "语言",
+    "story.fact.deps": "依赖",
+    "story.fact.deps.v": "keel（操作表与 JSON）、mcp-stdio",
+    "story.fact.license": "许可",
+    "story.fact.output": "输出",
+    "story.fact.output.v": "按手写代码标准排版的 C 文件",
+    "operations.kicker": "操作",
+    "operations.title": "六个操作，覆盖配置的一生。",
+    "operations.o1.title": "check 与 explain",
+    "operations.o1.body": "check 列出全部问题，explain 给出每个参数和表字段的宏、类型、默认值、范围和含义，它本身就是模式文件的可读版本。",
+    "operations.o2.title": "generate",
+    "operations.o2.body": "生成各模块的配置头文件和源文件。命名和结构对应 AUTOSAR 的配置，注释齐全，可以直接进入代码审查。",
+    "operations.o3.title": "set 与 diff",
+    "operations.o3.body": "set 只改动一个条目的字符，保留注释和排版，写入前先校验；diff 给出两份配置之间新增、删除和变化的条目。",
+    "agents.kicker": "给人和 agent",
+    "agents.title": "同一张操作表，命令行、Racket 和 MCP 都能调用。",
+    "agents.lead": "每个操作都声明输入、输出和权限（读或写）。--help 把整张表以 JSON 输出；casting-mcp.rkt 通过 stdio 把同样的操作提供给 MCP 客户端；Racket 程序调用 casting/core.rkt 的 call-operation。图形界面将复用这张表，不会另做一套逻辑。",
+    "status.kicker": "当前状态",
+    "status.title": "已能支撑 Chassis 的主机测试配置，更多模块陆续加入。",
+    "status.s1.title": "已支持",
+    "status.s1.body": "Can、CanIf、CanTp、PduR、Dcm、Dem、Fls、Fee、NvM、Crypto、SecOC、IdsM 的标量参数和配置表；Chassis 的单元测试使用它生成的配置文件。",
+    "status.s2.title": "进行中",
+    "status.s2.body": "Com 的配置表随后跟上，之后是 Chassis 新增模块的配置表。",
+    "status.s3.title": "尚未就绪",
+    "status.s3.body": "目前没有任何部分达到量产要求；每个模块的状态在路线里逐项列出。",
+    "status.link": "了解它配置的软件栈 Chassis →",
+    "start.kicker": "开始使用",
+    "start.title": "三步上手。",
+    "start.s1.title": "安装",
+    "start.s1.body": "需要 Racket。克隆仓库后用 raco pkg install --link 安装该目录，得到 casting 命令；也可以直接运行 casting-cli.rkt。",
+    "start.s2.title": "试一遍",
+    "start.s2.body": "对 examples/lidar-demo.rkt 运行 check 和 generate，再看 docs/config-format.md 了解配置文件格式和命令行。",
+    "start.s3.title": "接到你的项目",
+    "start.s3.body": "从示例配置出发写项目配置，把生成的文件放进构建，并在 CI 里重新生成后比对。",
+    "footer.tagline": "从一份文本配置生成可读的 C 配置文件。",
+    "footer.product": "产品",
+    "footer.family": "家族",
+    "footer.legal": "条款",
+    "footer.format": "配置格式",
+    "footer.portal": "全部产品",
+    "footer.license": "许可协议",
+    "footer.copyright": "© 2026 TurLamAI · 图兰智"
+  },
+  "en": {
+    "nav.brand": "Casting",
+    "nav.operations": "Operations",
+    "nav.agents": "For people and agents",
+    "nav.status": "Status",
+    "nav.start": "Get started",
+    "nav.github": "GitHub",
+    "hero.eyebrow": "ECU configuration tool · Racket · Apache-2.0",
+    "hero.h1a": "One text configuration, C configuration files",
+    "hero.h1b": "you can read.",
+    "hero.lead": "Casting is the companion tool of the Chassis automotive base software stack: it reads an ECU configuration, validates it against the parameter schema of every module and generates the configuration header and source files each module compiles against. The command line, the Racket interface and the MCP tools call the same operation table, every output is JSON, and engineers and agents use it the same way.",
+    "hero.cta-primary": "Read the source on GitHub",
+    "hero.cta-secondary": "Install and generate a first configuration",
+    "hero.badge": "Stage 1 · configuration tables of 12 modules · not production ready yet",
+    "story.title": "Validate, generate, edit and compare: one command does one thing and prints JSON.",
+    "story.lead": "The exit codes are explicit: 0 for success, 1 when the operation failed and 2 when the command line itself is wrong. Every problem carries its line, its column and the closest valid name, so an agent can repair a configuration without reading the schema.",
+    "story.caption": "The commands that validate, generate, explain, edit and compare configurations.",
+    "story.fact.language": "Language",
+    "story.fact.deps": "Depends on",
+    "story.fact.deps.v": "keel (operation table and JSON), mcp-stdio",
+    "story.fact.license": "Licence",
+    "story.fact.output": "Output",
+    "story.fact.output.v": "C files laid out like hand-written code",
+    "operations.kicker": "Operations",
+    "operations.title": "Six operations cover the life of a configuration.",
+    "operations.o1.title": "check and explain",
+    "operations.o1.body": "check lists every problem; explain gives the macro, type, default, range and meaning of every parameter and table field, so it is the readable form of the schema.",
+    "operations.o2.title": "generate",
+    "operations.o2.body": "Generates the configuration header and source of every module. Names and structure follow the AUTOSAR configuration, the comments are complete, and the result goes straight into a code review.",
+    "operations.o3.title": "set and diff",
+    "operations.o3.body": "set changes only the characters of one entry, keeps comments and layout, and validates before it writes; diff lists the added, removed and changed entries between two configurations.",
+    "agents.kicker": "For people and agents",
+    "agents.title": "One operation table, called from the command line, from Racket and over MCP.",
+    "agents.lead": "Every operation declares its inputs, its output and its permission (read or write). --help prints the whole table as JSON; casting-mcp.rkt serves the same operations to MCP clients over stdio; a Racket program calls call-operation in casting/core.rkt. The desktop GUI to come will reuse this table rather than add a second logic.",
+    "status.kicker": "Status",
+    "status.title": "It already produces the host test configuration of Chassis; more modules follow.",
+    "status.s1.title": "Supported",
+    "status.s1.body": "Scalar parameters and configuration tables of Can, CanIf, CanTp, PduR, Dcm, Dem, Fls, Fee, NvM, Crypto, SecOC and IdsM; the unit tests of Chassis use the files it generates.",
+    "status.s2.title": "In progress",
+    "status.s2.body": "The Com tables follow, then the configuration tables of the modules newly added to Chassis.",
+    "status.s3.title": "Not production ready yet",
+    "status.s3.body": "Nothing is production ready yet; the state of every module is listed item by item in the roadmap.",
+    "status.link": "Learn about Chassis, the stack it configures →",
+    "start.kicker": "Get started",
+    "start.title": "Up and running in three steps.",
+    "start.s1.title": "Install",
+    "start.s1.body": "You need Racket. Clone the repository and install the directory with raco pkg install --link to get the casting command, or run casting-cli.rkt directly.",
+    "start.s2.title": "Try it",
+    "start.s2.body": "Run check and generate on examples/lidar-demo.rkt, then read docs/config-format.md for the configuration file format and the command line.",
+    "start.s3.title": "Bring in your project",
+    "start.s3.body": "Start from the example configuration for your project configuration, add the generated files to your build, and regenerate and compare them in CI.",
+    "footer.tagline": "Readable C configuration files from one text configuration.",
+    "footer.product": "Product",
+    "footer.family": "Family",
+    "footer.legal": "Legal",
+    "footer.format": "Configuration format",
+    "footer.portal": "All products",
+    "footer.license": "Licence",
+    "footer.copyright": "© 2026 TurLamAI"
+  }
+}</script>
+</body>
+
+</html>
