@@ -547,7 +547,13 @@
             (mask-field 'security "DcmSecurityMask" 'security '(locked)
                         "Security levels the identifier is readable at.")
             (identifier-field 'read "DcmRead" #f
-                              "C function that reads the data."))
+                              "C function that reads the data.")
+            (mask-field 'write-sessions "DcmWriteSessionMask" 'session '(all)
+                        "Sessions the identifier is writable in.")
+            (mask-field 'write-security "DcmWriteSecurityMask" 'security '(locked)
+                        "Security levels the identifier is writable at.")
+            (identifier-field 'write "DcmWrite" 'NULL_PTR
+                              "C function that writes the data; NULL_PTR for read-only data."))
            (duplicate-key-problems '(number)
                         (lambda (key) (format "data identifier ~a is given more than once" (car key))))
            "Data identifier read by service 0x22.")

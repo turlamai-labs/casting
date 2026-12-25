@@ -77,6 +77,7 @@
     (security level-1 (level #x01) (get-seed Diag_GetSeed) (compare-key Diag_CompareKey))
     (did version-info (number #xF190) (read Diag_ReadVersionInfo))
     (did system-supplier-id (number #xF18A) (sessions (extended)) (security (level-1)) (read Diag_ReadSystemSupplierId))
+    (did throttle-offset (number #x0203) (read Diag_ReadThrottleOffset) (write-sessions (extended)) (write-security (level-1)) (write Diag_WriteThrottleOffset))
     (service session-control (sid #x10) (min-length 2) (suppression #t) (handler Dcm_DspSessionControl))
     (service ecu-reset (sid #x11) (min-length 2) (handler Dcm_DspEcuReset))
     (service clear-dtc (sid #x14) (min-length 4) (handler Dcm_DspClearDiagnosticInformation))

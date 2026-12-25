@@ -49,7 +49,7 @@
         '(session extended (id 3) (p2 20))
         '(security level-1 (level 1) (get-seed Seed) (compare-key Key))
         '(did version (number #xF190) (read Read))
-        '(did secret (number #x0203) (sessions (extended)) (security (level-1)) (read ReadSecret))
+        '(did secret (number #x0203) (sessions (extended)) (security (level-1)) (read ReadSecret) (write-security (level-1)) (write WriteSecret))
         '(service tester-present (sid #x3E) (min-length 2) (suppression #t) (handler Dcm_DspTesterPresent))))
 
 ;; Reading: instances keep their order, masks stay lists, booleans default.
@@ -109,6 +109,9 @@
 (check-true (string-contains? (cdr generated) "DCM_SECURITY_MASK_LOCKED,"))
 (check-true (string-contains? (cdr generated) "DCM_SECURITY_BIT(1U),"))
 (check-true (string-contains? (cdr generated) "Dcm_DspTesterPresent,"))
+(check-true (string-contains? (cdr generated) "NULL_PTR,                           /* write */"))
+(let ([at (caar (regexp-match-positions "WriteSecret," (cdr generated)))])
+  (check-true (string-contains? (substring (cdr generated) (- at 40) at) "DCM_SECURITY_BIT(1U)")))
 
 ;; A Dcm section without security levels and DIDs has no arrays for them
 ;; and null pointers in the root structure.

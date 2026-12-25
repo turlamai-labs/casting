@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0] - 2026-12-25
+
+### Added
+
+- Dcm 的 `did` 表新增 `write-sessions`、`write-security`（默认 `all`、`locked`）和 `write`（省略时为只读数据，生成 `NULL_PTR`），供服务 0x2E 与 0x2F 使用。
+
 ## [0.6.2] - 2026-12-25
 
 ### Fixed
