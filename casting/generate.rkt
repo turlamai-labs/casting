@@ -115,6 +115,9 @@
          (define entry (assq field (instance-fields i)))
          (if entry (cdr entry) 0)))
      (+ add (if (null? values) 0 (apply max values)))]
+    [(list (quote sum) tables ...)
+     (apply + (for/list ([t (in-list tables)])
+                (length (instances-of m t))))]
     [other (error (quote casting) "unknown derived macro specification ~s" other)]))
 
 (define (count-macro-lines s m)

@@ -29,7 +29,11 @@
                     (protocol-row p (rx-pdu request) (tx-pdu response))
                     (session s (id 1))
                     (service t (sid #x3E) (handler Dcm_DspTesterPresent)))
-                  (module Dem (event e (dtc #x123456))) (module Fls) (module Fee (block b (size 8))) (module NvM (block b (length 8))) (module Crypto) (module SecOC))))
+                  (module Dem (event e (dtc #x123456))) (module Fls) (module Fee (block b (size 8))) (module NvM (block b (length 8))) (module Crypto) (module SecOC)
+                  (module IdsM
+                    (bus-off storm (controller CANIF_CONTROLLER_CANC) (max-count 3) (window 10))
+                    (rate diag (pdu CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL) (max-count 20) (window 50))
+                    (security-access level-1 (level 1) (max-count 2) (window 20))))))
 
 
 
