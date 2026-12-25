@@ -105,4 +105,7 @@
     (NvMJobErrorNotification NvM_JobError)
     (block calibration (length 64) (data Calibration) (writable #t))
     (block counters (length 8) (data Counters) (init InitialCounters) (writable #t) (redundant FEE_BLOCK_COUNTERS_COPY))
-    (block settings (length 256) (data Settings))))
+    (block settings (length 256) (data Settings)))
+  (module Crypto
+    (CryptoKeySlotMax 6)
+    (CryptoEngineContextSize 128)))
