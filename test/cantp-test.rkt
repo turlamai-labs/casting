@@ -33,7 +33,7 @@
                   (module IdsM
                     (bus-off storm (controller CANIF_CONTROLLER_CANC) (max-count 3) (window 10))
                     (rate diag (pdu CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL) (max-count 20) (window 50))
-                    (security-access level-1 (level 1) (max-count 2) (window 20)))))
+                    (security-access level-1 (level 1) (max-count 2) (window 20))))))
 
 
 

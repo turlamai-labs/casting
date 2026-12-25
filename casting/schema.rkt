@@ -880,15 +880,15 @@
    (list
     (table 'bus-off "IdsM_ControllerRuleType" "IdsM_BusOffRules" "IDSM_BUS_OFF_RULE" "IDSM_BUS_OFF_RULE_COUNT"
            (idsm-controller-rule-fields "IdsM" "The event kind is IDSM_EVENT_BUS_OFF.")
-           (duplicate-key-problems '(controller) "two bus-off rules watch the same controller")
+           (duplicate-key-problems '(controller) (lambda (key) "two bus-off rules watch the same controller"))
            "Bus-off rule of the intrusion detection system manager.")
     (table 'unexpected-frame "IdsM_ControllerRuleType" "IdsM_UnexpectedFrameRules" "IDSM_UNEXPECTED_FRAME_RULE" "IDSM_UNEXPECTED_FRAME_RULE_COUNT"
            (idsm-controller-rule-fields "IdsM" "The event kind is IDSM_EVENT_UNEXPECTED_FRAME.")
-           (duplicate-key-problems '(controller) "two unexpected-frame rules watch the same controller")
+           (duplicate-key-problems '(controller) (lambda (key) "two unexpected-frame rules watch the same controller"))
            "Unexpected-frame rule of the intrusion detection system manager.")
     (table 'rate "IdsM_PduRuleType" "IdsM_RateRules" "IDSM_RATE_RULE" "IDSM_RATE_RULE_COUNT"
            (idsm-pdu-rule-fields "The event kind is IDSM_EVENT_RATE_EXCEEDED.")
-           (duplicate-key-problems '(pdu) "two rate rules watch the same PDU")
+           (duplicate-key-problems '(pdu) (lambda (key) "two rate rules watch the same PDU"))
            "Rate rule of the intrusion detection system manager.")
     (table 'security-access "IdsM_SecurityRuleType" "IdsM_SecurityAccessRules" "IDSM_SECURITY_ACCESS_RULE" "IDSM_SECURITY_ACCESS_RULE_COUNT"
            (list
@@ -898,11 +898,11 @@
                            "Rejected keys allowed in one window; the limit raises IDSM_EVENT_SECURITY_ACCESS.")
             (integer-field 'window "IdsMWindow" 10 1 65535
                            "Calls of IdsM_MainFunction per window; a quiet window clears the counter."))
-           (duplicate-key-problems '(level) "two security-access rules watch the same level")
+           (duplicate-key-problems '(level) (lambda (key) "two security-access rules watch the same level"))
            "Security-access rule of the intrusion detection system manager.")
     (table 'secoc "IdsM_PduRuleType" "IdsM_SecOCRules" "IDSM_SECOC_RULE" "IDSM_SECOC_RULE_COUNT"
            (idsm-pdu-rule-fields "A SecOC receive PDU macro (SECOC_RX_PDU_...); the event kind is IDSM_EVENT_SECOC_FAILURE.")
-           (duplicate-key-problems '(pdu) "two SecOC rules watch the same PDU")
+           (duplicate-key-problems '(pdu) (lambda (key) "two SecOC rules watch the same PDU"))
            "SecOC rule of the intrusion detection system manager."))
    #:root
    (root "IdsM_ConfigType" "IdsM_Configuration"
