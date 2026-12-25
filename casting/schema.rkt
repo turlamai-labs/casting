@@ -457,10 +457,10 @@
            (list
             (index-field 'id "CanTpRxSduId"
                        "Identifier towards PduR: the position in this list.")
-            (reference-field 'channel "CanTpChannel" 'channel #f
-                             "Channel that processes this N-SDU.")
             (identifier-field 'frame "CanIfRxPduId" #f
                               "Receive PDU identifier of the CAN interface: a number or the macro the CanIf configuration defines for the frame.")
+            (reference-field 'channel "CanTpChannel" 'channel #f
+                             "Channel that processes this N-SDU.")
             (enum-field 'addressing "CanTpRxTaType" 'physical
                         "Addressing of the N-SDU."
                         '("CANTP_PHYSICAL" physical)
@@ -476,10 +476,10 @@
            (list
             (index-field 'id "CanTpTxSduId"
                        "Identifier towards PduR: the position in this list.")
-            (reference-field 'channel "CanTpChannel" 'channel #f
-                             "Channel that processes this N-SDU.")
             (identifier-field 'frame "CanIfTxPduId" #f
                               "Transmit PDU identifier of the CAN interface: a number or the macro the CanIf configuration defines for the frame.")
+            (reference-field 'channel "CanTpChannel" 'channel #f
+                             "Channel that processes this N-SDU.")
             (enum-field 'addressing "CanTpTxTaType" 'physical
                         "Addressing of the N-SDU."
                         '("CANTP_PHYSICAL" physical)
@@ -942,8 +942,7 @@
    #:derived (list (sum-macro "IDSM_RULE_COUNT"
                              '(bus-off unexpected-frame rate security-access secoc)
                              "Number of rules of all five tables."))
-   ;; The rules name the controllers and PDUs of the bus configuration.
-   #:includes (list "IdsM_Types.h" "CanIf_Cfg.h" "SecOC_Cfg.h")))
+   #:includes (list "IdsM_Types.h")))
 
 
 (define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema fls-schema fee-schema nvm-schema crypto-schema secoc-schema idsm-schema))

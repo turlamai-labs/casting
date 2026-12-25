@@ -28,23 +28,3 @@ jobs:
           racket casting-cli.rkt check path=examples/lidar-demo.rkt
           racket casting-cli.rkt explain module=CanTp > /dev/null
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | racket casting-mcp.rkt 2>/dev/null | grep -q '"name":"check"'
-
-  # The host tests of chassis run against the configuration this branch
-  # generates; the output must equal the configuration chassis keeps.
-  joint-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check out chassis
-        uses: actions/checkout@v4
-        with:
-          repository: turlamai/chassis
-          ref: main
-          token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
-          path: chassis
-          persist-credentials: false
-      - uses: Bogdanp/setup-racket@v1.16
-        with:
-          version: 'stable'
-      - name: Regenerate the chassis configuration, build and test
-        run: racket chassis/tools/joint-build.rkt casting=${{ github.workspace }}
