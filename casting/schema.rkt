@@ -48,6 +48,7 @@
          schema-of
          table-of
          table-may-be-empty?
+         table-index-offset
          field-of
          check-type
          check-value
@@ -126,6 +127,12 @@
 (define (enum-parameter name macro default doc . variants)
   (parameter name macro `(enum ,@variants) default doc))
 
+(define (hex-parameter name macro default lo hi doc)
+  (parameter name macro (list 'hex lo hi) default doc))
+
+(define (identifier-parameter name macro default doc)
+  (parameter name macro '(identifier) default doc))
+
 (define (string-parameter name macro default doc)
   (parameter name macro '(string) default doc))
 
@@ -157,8 +164,15 @@
 (define (buffer-field name c size-field doc)
   (field name c (list 'buffer size-field) (void) doc))
 
-(define (index-field name c doc)
-  (field name c '(index) (void) doc))
+;; An index field with an offset: the identifier of the first instance is
+;; the offset (1 for Fee and NvM blocks, whose numbers start at one).
+(define (index-field name c doc [offset 0])
+  (field name c (list 'index offset) (void) doc))
+
+;; The number the identifiers of the instances of a table start with.
+(define (table-index-offset t)
+  (define f (findf (lambda (f) (eq? (first (field-type f)) 'index)) (table-fields t)))
+  (if f (second (field-type f)) 0))
 
 (define (reference-field name c table default doc)
   (field name c `(reference ,table) default doc))
@@ -619,7 +633,113 @@
          (list (root-field "DemEvents" '(table event))))
    #:includes (list "Dem_Types.h")))
 
-(define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema))
+
+;; Module Fls: the flash driver geometry. The chip port reads it at
+;; Fls_Init; nothing else in the configuration refers to it.
+(define fls-schema
+  (make-schema
+   'Fls
+   (list
+    (boolean-parameter 'FlsDevErrorDetect "FLS_DEV_ERROR_DETECT" #f
+                       "Report development errors of the flash driver.")
+    (hex-parameter 'FlsBaseAddress "FLS_BASE_ADDRESS" 0 0 #xFFFFFFFF
+                   "First byte of the flash area, as the chip port numbers addresses.")
+    (integer-parameter 'FlsTotalSize "FLS_TOTAL_SIZE" 65536 1 4294967295
+                        "Size of the flash area in bytes; a multiple of the sector size.")
+    (integer-parameter 'FlsSectorSize "FLS_SECTOR_SIZE" 1024 1 1048576
+                       "Size of one erase unit in bytes.")
+    (integer-parameter 'FlsPageSize "FLS_PAGE_SIZE" 8 1 4096
+                       "Size of one programming unit in bytes.")
+    (integer-parameter 'FlsMaxWriteLength "FLS_MAX_WRITE_LENGTH" 64 1 65536
+                       "Maximum bytes of one Fls_Write."))
+   #:root
+   (root "Fls_ConfigType" "Fls_Configuration"
+         (list (root-field "FlsBaseAddress" '(scalar FlsBaseAddress))
+               (root-field "FlsTotalSize" '(scalar FlsTotalSize))
+               (root-field "FlsSectorSize" '(scalar FlsSectorSize))
+               (root-field "FlsPageSize" '(scalar FlsPageSize))
+               (root-field "FlsMaxWriteLength" '(scalar FlsMaxWriteLength))))
+   #:includes (list "Fls_Types.h")))
+
+;; Module Fee: the EEPROM emulation. One block is one FeeBlockNumber;
+;; the numbers are the positions in the list plus one (FEE_BLOCK_<NAME>).
+(define fee-schema
+  (make-schema
+   'Fee
+   (list
+    (boolean-parameter 'FeeDevErrorDetect "FEE_DEV_ERROR_DETECT" #t
+                       "Report development errors of the EEPROM emulation.")
+    (hex-parameter 'FeeBaseAddress "FEE_BASE_ADDRESS" 0 0 #xFFFFFFFF
+                   "First byte of the EEPROM region inside the flash area, as an Fls offset.")
+    (integer-parameter 'FeeRegionSize "FEE_REGION_SIZE" 4096 1 4294967295
+                        "Size of the EEPROM region in bytes; a multiple of the sector count.")
+    (integer-parameter 'FeeSectorCount "FEE_SECTOR_COUNT" 4 2 255
+                        "Sectors the region is divided into; the wear spreads over them.")
+    (integer-parameter 'FeeVirtualPageSize "FEE_VIRTUAL_PAGE_SIZE" 8 8 255
+                        "Unit of every write in bytes; at least 8."))
+   #:tables
+   (list
+    (table 'block "Fee_BlockConfigType" "FeeBlocks"
+           "FEE_BLOCK" "FEE_BLOCK_COUNT"
+           (list
+            (index-field 'number "FeeBlockNumber"
+                         "Number of the block: the position in the list plus one." 1)
+            (integer-field 'size "FeeBlockSize" #f 1 65532
+                           "Capacity of the block in bytes."))
+           #f
+           "Block of the EEPROM emulation."))
+   #:root
+   (root "Fee_ConfigType" "Fee_Configuration"
+         (list (root-field "FeeBaseAddress" '(scalar FeeBaseAddress))
+               (root-field "FeeRegionSize" '(scalar FeeRegionSize))
+               (root-field "FeeSectorCount" '(scalar FeeSectorCount))
+               (root-field "FeeVirtualPageSize" '(scalar FeeVirtualPageSize))
+               (root-field "FeeBlockCount" '(count block))
+               (root-field "FeeBlocks" '(table block))))
+   #:includes (list "Fee_Types.h")))
+
+;; Module NvM: the NVRAM manager. A block is one descriptor; its Fee
+;; block has the same number, so FEE_BLOCK_COUNT must cover every NvM
+;; block. The RAM block, the initial values and the callbacks are C
+;; identifiers the project defines.
+(define nvm-schema
+  (make-schema
+   'NvM
+   (list
+    (boolean-parameter 'NvMDevErrorDetect "NVM_DEV_ERROR_DETECT" #t
+                       "Report development errors of the NVRAM manager.")
+    (identifier-parameter 'NvMJobEndNotification "NVM_JOB_END_NOTIFICATION" 'NULL_PTR
+                          "C function called after every job that ended with NVM_REQ_OK.")
+    (identifier-parameter 'NvMJobErrorNotification "NVM_JOB_ERROR_NOTIFICATION" 'NULL_PTR
+                          "C function called after every job that ended with another result."))
+   #:tables
+   (list
+    (table 'block "NvM_BlockDescriptorType" "NvMBlocks"
+           "NVM_BLOCK" "NVM_BLOCK_COUNT"
+           (list
+            (index-field 'id "NvMNvramBlockIdentifier"
+                         "Identifier of the block: the position in the list plus one." 1)
+            (integer-field 'length "NvMBlockLength" #f 1 65535
+                           "Bytes of the block.")
+            (identifier-field 'data "NvMNvramBlockDataAddress" 'NULL_PTR
+                              "C array that is the RAM block of the application; NULL_PTR when every request gives its buffer.")
+            (identifier-field 'init "NvMInitData" 'NULL_PTR
+                              "C array with the initial values copied at the first start; NULL_PTR for none.")
+            (boolean-field 'writable "NvMWriteBlock" #f
+                           "NvM_WriteBlock accepts the block.")
+            (identifier-field 'redundant "NvMRedundantBlock" 0
+                              "Fee block that holds the second copy: a FEE_BLOCK_... macro; 0 for none."))
+           #f
+           "Block of the NVRAM manager."))
+   #:root
+   (root "NvM_ConfigType" "NvM_Configuration"
+         (list (root-field "NvMBlockCount" '(count block))
+               (root-field "NvMBlocks" '(table block))
+               (root-field "NvMJobEndNotification" '(scalar NvMJobEndNotification))
+               (root-field "NvMJobErrorNotification" '(scalar NvMJobErrorNotification))))
+   #:includes (list "NvM_Types.h" "Fee_Cfg.h")))
+
+(define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema fls-schema fee-schema nvm-schema))
 
 ;; ------------------------------------------------------------ queries
 

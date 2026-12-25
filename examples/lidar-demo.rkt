@@ -87,4 +87,22 @@
   (module Dem
     (event under-voltage (dtc #x123456))
     (event sensor-open (dtc #x123457))
-    (event sensor-short (dtc #x000001))))
+    (event sensor-short (dtc #x000001)))
+  (module Fls
+    (FlsTotalSize 262144)
+    (FlsSectorSize 2048)
+    (FlsPageSize 8))
+  (module Fee
+    (FeeBaseAddress #x30000)
+    (FeeRegionSize 8192)
+    (FeeSectorCount 4)
+    (block calibration (size 64))
+    (block counters (size 8))
+    (block settings (size 256))
+    (block counters-copy (size 8)))
+  (module NvM
+    (NvMJobEndNotification NvM_JobEnd)
+    (NvMJobErrorNotification NvM_JobError)
+    (block calibration (length 64) (data Calibration) (writable #t))
+    (block counters (length 8) (data Counters) (init InitialCounters) (writable #t) (redundant FEE_BLOCK_COUNTERS_COPY))
+    (block settings (length 256) (data Settings))))

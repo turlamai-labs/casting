@@ -22,7 +22,7 @@
                   (module CanTp (channel k) (rx-sdu q (channel k) (frame 1)) (tx-sdu a (channel k) (frame 2)))
                   (module PduR)
                   (module Dcm)
-                  (module Dem ,@entries))))
+                  (module Dem ,@entries) (module Fls) (module Fee (block b (size 8))) (module NvM (block b (length 8))))))
     #:exists 'replace)
   (define config (read-config path))
   (delete-directory/files dir)

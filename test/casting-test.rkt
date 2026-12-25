@@ -39,12 +39,15 @@
                                          (instance 'protocol-row 'p '((rx-pdu . request) (tx-pdu . response)))
                                          (instance 'session 's '((id . 1)))
                                          (instance 'service 't '((sid . #x3E) (handler . Dcm_DspTesterPresent)))))
-                   (make-module-config 'Dem '() (list (instance 'event 'e '((dtc . #x123456)))))) (make-hash)))
+                   (make-module-config 'Dem '() (list (instance 'event 'e '((dtc . #x123456)))))
+                   (make-module-config 'Fls '() '())
+                   (make-module-config 'Fee '() (list (instance 'block 'b '((size . 8)))))
+                   (make-module-config 'NvM '() (list (instance 'block 'b '((length . 8)))))) (make-hash)))
 
 
 ;; Reading and validating the example configuration.
 (check-equal? (ecu-name (read-config example)) 'lidar-demo)
-(check-equal? (map module-config-name (ecu-modules (read-config example))) '(Can CanIf CanTp PduR Dcm Dem))
+(check-equal? (map module-config-name (ecu-modules (read-config example))) '(Can CanIf CanTp PduR Dcm Dem Fls Fee NvM))
 (check-equal? (validate (read-config example)) '())
 
 ;; Value checks of every type.

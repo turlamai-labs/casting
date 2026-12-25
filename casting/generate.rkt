@@ -90,9 +90,9 @@
 (define (render-field m s i f)
   (define value (value-of-field i f))
   (match (field-type f)
-    [(list 'index)
+    [(list 'index offset)
      (define position (index-of (instances-of m (instance-table i)) i))
-     (format "(~aU)" (or position 0))]
+     (format "(~aU)" (+ offset (or position 0)))]
     [(list 'reference target)
      (define referenced (and value (instance-named m target value)))
      (cond
@@ -112,7 +112,8 @@
 (define (identifier-macro-lines s m)
   (for*/list ([t (in-list (schema-tables s))]
               [i+index (in-list (enumerate (instances-of m (table-name t))))])
-    (format "#define ~a (~aU)" (instance-macro t (car i+index)) (cdr i+index))))
+    (format "#define ~a (~aU)" (instance-macro t (car i+index))
+            (+ (table-index-offset t) (cdr i+index)))))
 
 ;; Each element paired with its position.
 (define (enumerate items)

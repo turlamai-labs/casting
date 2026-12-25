@@ -190,15 +190,56 @@
   (if entry (cdr entry) (field-default f)))
 
 ;; Returns a list of problems: unknown modules, parameters and tables,
-;; duplicate or missing entries, type errors, dangling references and rules
-;; that span several fields. Every problem points at its place in the file
-;; when the file was read with positions. An empty list means the
-;; configuration is valid.
+;; duplicate or missing entries, type errors, dangling references and
+;; rules between two modules. NvM block number N uses the Fee block with
+;; the same number (the Nth Fee block): that block must exist and must be
+;; at least as long as the NvM block, and a redundant block must be a
+;; configured Fee block. A missing module is reported by problems-of.
+(define (storage-problems config)
+  (define modules (ecu-modules config))
+  (define fee (findf (lambda (m) (eq? (module-config-name m) 'Fee)) modules))
+  (define nvm (findf (lambda (m) (eq? (module-config-name m) 'NvM)) modules))
+  (define fee-blocks (if fee (module-config-instances fee) '()))
+  (define fee-macros
+    (map (lambda (i)
+           (format "FEE_BLOCK_~a"
+                   (string-upcase (string-replace (symbol->string (instance-name i)) "-" "_"))))
+         fee-blocks))
+  (if nvm
+      (apply append
+       (for/list ([(i n) (in-indexed (module-config-instances nvm))])
+         (let* ([fields (instance-fields i)]
+                [wanted (cdr (assq 'length fields))]
+                [redundant (assq 'redundant fields)]
+                [partner (and (< n (length fee-blocks)) (list-ref fee-blocks n))])
+           (append
+            (cond
+              [(not fee) '()]
+              [(not partner)
+               (list (report 'NvM #f i
+                             (format "block ~a has number ~a but the Fee module configures only ~a block(s)"
+                                     (instance-name i) (+ n 1) (length fee-blocks))))]
+              [(and (assq 'size (instance-fields partner))
+                    (< (cdr (assq 'size (instance-fields partner))) wanted))
+               (list (report 'NvM #f i
+                             (format "block ~a is ~a bytes long but Fee block ~a holds ~a bytes"
+                                     (instance-name i) wanted (instance-name partner)
+                                     (cdr (assq 'size (instance-fields partner))))))]
+              [else '()])
+            (if (and redundant (not (member (symbol->string (cdr redundant)) fee-macros)))
+                (list (report 'NvM 'redundant (cdr redundant)
+                              (format "redundant ~a names no Fee block" (cdr redundant))))
+                '())))))
+      '()))
+
+;; Every problem points at its place in the file when the file was read
+;; with positions. An empty list means the configuration is valid.
 (define (problems-of config)
   (parameterize ([current-positions (or (ecu-positions config) (make-hash))])
     (define all (module-names))
     (define known (or (current-modules) all))
     (append
+     (storage-problems config)
      (for/list ([m (in-list (ecu-modules config))]
                 #:unless (member (module-config-name m) all))
        (report (module-config-name m) #f m

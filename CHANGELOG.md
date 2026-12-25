@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0] - 2026-12-25
+
+### Added
+
+- `Fls`（参数）、`Fee`（`block` 表）和 `NvM`（`block` 表）的配置与生成：`Fls_Configuration`、`FeeBlocks`/`Fee_Configuration`、`NvMBlocks`/`NvM_Configuration`，块号宏 `FEE_BLOCK_<名字>`、`NVM_BLOCK_<名字>`。
+- 跨模块规则：NvM 块与同号的 Fee 块配对，检查 Fee 块存在、`size` 不小于 `length`，`redundant` 指向配置里的 Fee 块。
+- `index-field` 支持起始偏移，用于块号从 1 开始的表；新增 `hex-parameter`、`identifier-parameter`。
+
 ## [0.8.0] - 2026-12-25
 
 ### Added
