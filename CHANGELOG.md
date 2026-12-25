@@ -4,12 +4,13 @@
 
 ### Changed
 
+- 仓库迁到 `turlamai-labs` 组织并公开（Apache-2.0），文档与 CI 里的仓库地址同步更新；CI 检出另一仓库时优先用 `CROSS_REPO_READ_TOKEN`，没有则用工作流自带的令牌（两个仓库均已公开）。
 - 许可改为 Apache-2.0：`LICENSE` 为许可全文，`info.rkt` 声明许可，README 的许可说明同步修改。
 
 ### Added
 
 - `PduR` 路由表接受 DoIP：`source` 新增 `doip-rx`、`doip-tx`（`PDUR_SOURCE_DOIP_RX`、`PDUR_SOURCE_DOIP_TX`），`dest-module` 新增 `doip`（`PDUR_DEST_DOIP`），供 chassis 的 DoIP 在 `Dcm` 与 `SoAd` 之间路由诊断报文。
-- CI 的 `joint-build` 作业：用本分支的 casting 重新生成 `turlamai/chassis` 主分支的 `test/config/chassis-test.rkt`，生成结果必须与 chassis 入库的配置文件一致，且 chassis 的主机测试在生成结果上通过（只读令牌 `CROSS_REPO_READ_TOKEN`）。
+- CI 的 `joint-build` 作业：用本分支的 casting 重新生成 `turlamai-labs/chassis` 主分支的 `test/config/chassis-test.rkt`，生成结果必须与 chassis 入库的配置文件一致，且 chassis 的主机测试在生成结果上通过（只读令牌 `CROSS_REPO_READ_TOKEN`）。
 
 ## [0.14.1] - 2026-12-25
 
@@ -142,5 +143,6 @@
 
 ### Changed
 
+- 仓库迁到 `turlamai-labs` 组织并公开（Apache-2.0），文档与 CI 里的仓库地址同步更新；CI 检出另一仓库时优先用 `CROSS_REPO_READ_TOKEN`，没有则用工作流自带的令牌（两个仓库均已公开）。
 - 校验问题从字符串改为结构化记录（模块、参数名、说明）。
 - 删除旧入口 `casting.rkt`。
