@@ -132,10 +132,31 @@ racket casting-cli.rkt explain module=CanTp
   (module Dem
     (event under-voltage (dtc #x123456))
     (event sensor-open (dtc #x123457))
-    (event sensor-short (dtc #x000001))))
+    (event sensor-short (dtc #x000001)))
+  (module Fls
+    (FlsBaseAddress #x20000)
+    (FlsTotalSize 262144)
+    (FlsSectorSize 2048)
+    (FlsPageSize 8))
+  (module Fee
+    (FeeBaseAddress #x30000)
+    (FeeRegionSize 8192)
+    (FeeSectorCount 4)
+    (block calibration (size 64))
+    (block counters (size 8))
+    (block settings (size 256))
+    (block counters-copy (size 8)))
+  (module NvM
+    (NvMJobEndNotification NvM_JobEnd)
+    (NvMJobErrorNotification NvM_JobError)
+    (block calibration (length 64) (data Calibration) (writable #t))
+    (block counters (length 8) (data Counters) (init InitialCounters) (writable #t) (redundant FEE_BLOCK_COUNTERS_COPY))
+    (block settings (length 256) (data Settings))))
 ```
 
 `Dem` 的每个 `event` 只有一个字段 `dtc`（三字节的诊断故障码，同一配置里不能重复）；事件在表中的顺序就是 `Dem` 用的事件号：`under-voltage` 是 `DEM_EVENT_UNDER_VOLTAGE`（0），表的大小是 `DEM_EVENT_COUNT`，根结构是 `Dem_Configuration`。应用代码和 `Dcm` 的回调都用这些宏，不写数字。
+
+`Fls` 只有参数：基地址、总大小、扇区大小、页大小和一次写入的最大长度，生成 `Fls_Configuration`。`Fee` 的每个 `block` 只有一个字段 `size`，顺序决定块号：`calibration` 是 `FEE_BLOCK_CALIBRATION`（1），表的大小是 `FEE_BLOCK_COUNT`。`NvM` 的每个 `block` 有 `length`、`data`（应用的 RAM 数组，C 标识符）、可选的 `init`（初值数组）、`writable`（默认 `#f`，只读）和 `redundant`（冗余副本所在的 Fee 块宏）。NvM 块与同号的 Fee 块配对，所以校验会检查：Fee 必须有第 N 个块且 `size` 不小于 `length`，`redundant` 必须是配置里存在的 Fee 块。两个回调 `NvMJobEndNotification`、`NvMJobErrorNotification` 是 C 函数名，省略时生成 `NULL_PTR`。
 
 生成的 `CanTp_Cfg.h` 里，每个实例得到一个供上层引用的宏：通道 `diag` 是 `CANTP_CHANNEL_DIAG`，接收 N-SDU `diag-request-physical` 是 `CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL`，以此类推；表的大小是 `CANTP_CHANNEL_COUNT`、`CANTP_RX_SDU_COUNT`、`CANTP_TX_SDU_COUNT`。`CanTp_Cfg.c` 里的数组按配置文件的顺序排列，每个值后面用注释标出它来自哪个字段，所以生成的文件可以对照配置文件直接阅读。
 
