@@ -149,8 +149,8 @@
 ;; (a comma-separated list), or #f for every module.
 (define (selected-modules input)
   (define text (hash-ref input "modules" #f))
-  (and text (map string->symbol
-                  (filter (lambda (s) (> (string-length s) 0)) (string-split text ",")))))
+  (and text (map (lambda (s) (string->symbol (string-trim s)))
+                  (filter (lambda (s) (> (string-length (string-trim s)) 0)) (string-split text ",")))))
 
 (define (checked-config input)
   (define config (load-config input))
