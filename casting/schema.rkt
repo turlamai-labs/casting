@@ -95,7 +95,7 @@
 ;; for them and a null pointer into the root structure. Every other table
 ;; needs at least one instance.
 (define (table-may-be-empty? t)
-  (member (table-name t) '(security did tx-pdu rx-pdu)))
+  (member (table-name t) '(security did tx-pdu rx-pdu bus-off unexpected-frame rate security-access secoc)))
 
 ;; One member of the root structure: the C member name and where its value
 ;; comes from: (scalar <Parameter>), (count <table>) or (table <table>).
@@ -123,9 +123,14 @@
                      #:derived [derived '()])
   (schema module parameters tables root includes derived))
 
-;; A derived macro: the longest value of a field of a table plus an offset.
+;; A derived macro: the longest value of a field of a table plus an offset,
+;; or the number of instances of several tables (sum) when the tables may
+;; all be empty and the C code needs a positive size.
 (define (max-macro macro table-name field add doc)
   (list macro (list 'max table-name field add) doc))
+
+(define (sum-macro macro table-names doc)
+  (list macro (cons 'sum table-names) doc))
 
 ;; ------------------------------------------------------------ constructors
 
@@ -839,8 +844,87 @@
                               "Longest receive PDU plus data identifier and freshness value."))
    #:includes (list "SecOC_Types.h")))
 
+;; Module IdsM: the intrusion detection system manager. Every rule watches
+;; one object (a controller, a receive PDU of the CAN interface, a security
+;; level or a receive PDU of SecOC), allows a number of incidents in a
+;; window and names the window in calls of IdsM_MainFunction. The five
+;; tables may all be empty; the state of the rules is one array whose size
+;; is the sum of the tables.
+(define (idsm-controller-rule-fields c-prefix doc)
+  (list
+   (identifier-field 'controller (string-append c-prefix "ControllerId") #f
+                    (string-append "Macro of the CAN interface controller the rule watches, e.g. CANIF_CONTROLLER_CANC. " doc))
+   (integer-field 'max-count (string-append c-prefix "MaxCount") 3 1 65535
+                  "Incidents allowed in one window; the limit raises an event.")
+   (integer-field 'window (string-append c-prefix "Window") 10 1 65535
+                  "Calls of IdsM_MainFunction per window; a quiet window clears the counter.")))
 
-(define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema fls-schema fee-schema nvm-schema crypto-schema secoc-schema))
+(define (idsm-pdu-rule-fields doc)
+  (list
+   (identifier-field 'pdu "IdsMPduId" #f
+                    (string-append "Macro of the receive PDU the rule watches, e.g. CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL. " doc))
+   (integer-field 'max-count "IdsMMaxCount" 3 1 65535
+                  "Incidents allowed in one window; the limit raises an event.")
+   (integer-field 'window "IdsMWindow" 10 1 65535
+                  "Calls of IdsM_MainFunction per window; a quiet window clears the counter.")))
+
+(define idsm-schema
+  (make-schema
+   'IdsM
+   (list
+    (boolean-parameter 'IdsMDevErrorDetect "IDSM_DEV_ERROR_DETECT" #t
+                       "Report development errors of the intrusion detection system manager.")
+    (identifier-parameter 'IdsMReaction "IDSM_REACTION" 'NULL_PTR
+                          "C function called with every event; the project decides the reaction (Dem event, bus off, log)."))
+   #:tables
+   (list
+    (table 'bus-off "IdsM_ControllerRuleType" "IdsM_BusOffRules" "IDSM_BUS_OFF_RULE" "IDSM_BUS_OFF_RULE_COUNT"
+           (idsm-controller-rule-fields "IdsM" "The event kind is IDSM_EVENT_BUS_OFF.")
+           (duplicate-key-problems '(controller) "two bus-off rules watch the same controller")
+           "Bus-off rule of the intrusion detection system manager.")
+    (table 'unexpected-frame "IdsM_ControllerRuleType" "IdsM_UnexpectedFrameRules" "IDSM_UNEXPECTED_FRAME_RULE" "IDSM_UNEXPECTED_FRAME_RULE_COUNT"
+           (idsm-controller-rule-fields "IdsM" "The event kind is IDSM_EVENT_UNEXPECTED_FRAME.")
+           (duplicate-key-problems '(controller) "two unexpected-frame rules watch the same controller")
+           "Unexpected-frame rule of the intrusion detection system manager.")
+    (table 'rate "IdsM_PduRuleType" "IdsM_RateRules" "IDSM_RATE_RULE" "IDSM_RATE_RULE_COUNT"
+           (idsm-pdu-rule-fields "The event kind is IDSM_EVENT_RATE_EXCEEDED.")
+           (duplicate-key-problems '(pdu) "two rate rules watch the same PDU")
+           "Rate rule of the intrusion detection system manager.")
+    (table 'security-access "IdsM_SecurityRuleType" "IdsM_SecurityAccessRules" "IDSM_SECURITY_ACCESS_RULE" "IDSM_SECURITY_ACCESS_RULE_COUNT"
+           (list
+            (integer-field 'level "IdsMSecurityLevel" #f 1 255
+                           "Security level of the diagnostic manager whose rejected keys are counted.")
+            (integer-field 'max-count "IdsMMaxCount" 3 1 65535
+                           "Rejected keys allowed in one window; the limit raises IDSM_EVENT_SECURITY_ACCESS.")
+            (integer-field 'window "IdsMWindow" 10 1 65535
+                           "Calls of IdsM_MainFunction per window; a quiet window clears the counter."))
+           (duplicate-key-problems '(level) "two security-access rules watch the same level")
+           "Security-access rule of the intrusion detection system manager.")
+    (table 'secoc "IdsM_PduRuleType" "IdsM_SecOCRules" "IDSM_SECOC_RULE" "IDSM_SECOC_RULE_COUNT"
+           (idsm-pdu-rule-fields "A SecOC receive PDU macro (SECOC_RX_PDU_...); the event kind is IDSM_EVENT_SECOC_FAILURE.")
+           (duplicate-key-problems '(pdu) "two SecOC rules watch the same PDU")
+           "SecOC rule of the intrusion detection system manager."))
+   #:root
+   (root "IdsM_ConfigType" "IdsM_Configuration"
+         (list (root-field "IdsMBusOffRuleCount" '(count bus-off))
+               (root-field "IdsMUnexpectedFrameRuleCount" '(count unexpected-frame))
+               (root-field "IdsMRateRuleCount" '(count rate))
+               (root-field "IdsMSecurityAccessRuleCount" '(count security-access))
+               (root-field "IdsMSecOCRuleCount" '(count secoc))
+               (root-field "IdsMBusOffRules" '(table bus-off))
+               (root-field "IdsMUnexpectedFrameRules" '(table unexpected-frame))
+               (root-field "IdsMRateRules" '(table rate))
+               (root-field "IdsMSecurityAccessRules" '(table security-access))
+               (root-field "IdsMSecOCRules" '(table secoc))
+               (root-field "IdsMReaction" '(scalar IdsMReaction))))
+   ;; One state array covers every table; the sum is the size of the array.
+   #:derived (list (sum-macro "IDSM_RULE_COUNT"
+                             '(bus-off unexpected-frame rate security-access secoc)
+                             "Number of rules of all five tables."))
+   #:includes (list "IdsM_Types.h")))
+
+
+(define schemas (list can-schema canif-schema pdur-schema cantp-schema dcm-schema dem-schema fls-schema fee-schema nvm-schema crypto-schema secoc-schema idsm-schema))
 
 ;; ------------------------------------------------------------ queries
 

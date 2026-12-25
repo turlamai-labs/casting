@@ -64,7 +64,7 @@
 (let ([dir (make-temporary-file "casting-out~a" 'directory)])
   (define written (request "generate" (cons "path" (path->string example))
                            (cons "out" (path->string dir))))
-  (check-equal? (map (lambda (f) (hash-ref f "module")) written) (quote ("Can" "CanIf" "CanTp" "PduR" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto" "SecOC")))
+  (check-equal? (map (lambda (f) (hash-ref f "module")) written) (quote ("Can" "CanIf" "CanTp" "PduR" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto" "SecOC" "IdsM")))
   (check-true (file-exists? (build-path dir "Can_Cfg.h")))
   (check-true (file-exists? (build-path dir "Dem_Cfg.c")))
   (delete-directory/files dir))
@@ -78,7 +78,7 @@
 (check-equal? (hash-ref doc "default") "NONE")
 
 (check-equal? (map (lambda (m) (hash-ref m "name")) (request "explain"))
-              (quote ("Can" "CanIf" "PduR" "CanTp" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto" "SecOC")))
+              (quote ("Can" "CanIf" "PduR" "CanTp" "Dcm" "Dem" "Fls" "Fee" "NvM" "Crypto" "SecOC" "IdsM")))
 (check-equal? (app-error-code (refusal "explain" (cons "module" "Nope")))
               "unknown-module")
 (check-equal? (app-error-code (refusal "explain" (cons "module" "Can") (cons "parameter" "Nope")))

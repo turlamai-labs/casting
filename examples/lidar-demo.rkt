@@ -122,4 +122,12 @@
   (module SecOC
     (SecOCDevErrorDetect #t)
     (tx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8))
-    (rx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8))))
+    (rx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8)))
+  (module IdsM
+    (header "Demo_Cbk.h")
+    (IdsMReaction Demo_IdsMReaction)
+    (bus-off storm (controller CANIF_CONTROLLER_CANC) (max-count 3) (window 10))
+    (unexpected-frame stray (controller CANIF_CONTROLLER_CANC) (max-count 2) (window 5))
+    (rate sensor (pdu CANIF_RX_PDU_SECURED) (max-count 20) (window 50))
+    (security-access level-1 (level 1) (max-count 2) (window 20))
+    (secoc sensor (pdu SECOC_RX_PDU_SENSOR) (max-count 3) (window 10))))
