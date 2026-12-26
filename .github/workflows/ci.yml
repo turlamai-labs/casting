@@ -10,12 +10,9 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
-      - uses: Bogdanp/setup-racket@v1.16
-        with:
-          version: 'stable'
       - name: Install keel (pinned)
         run: raco pkg install --auto --no-docs https://github.com/turlamai/keel.git#09c6f93aead2faaed75cc143ed05ffe243bd0404
       - name: Install mcp-stdio
@@ -33,7 +30,7 @@ jobs:
   # generates from test/config/chassis-test.rkt of the chassis main
   # branch; the output must equal the files chassis keeps.
   joint-build:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
       - name: Check out chassis
@@ -44,9 +41,6 @@ jobs:
           token: ${{ secrets.CROSS_REPO_READ_TOKEN || github.token }}
           path: chassis
           persist-credentials: false
-      - uses: Bogdanp/setup-racket@v1.16
-        with:
-          version: 'stable'
       - name: Install keel (pinned)
         run: raco pkg install --auto --no-docs https://github.com/turlamai/keel.git#09c6f93aead2faaed75cc143ed05ffe243bd0404
       - name: Install mcp-stdio
